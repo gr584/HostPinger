@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using HostPinger.Core.Data;
 using HostPinger.Core.Options;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,7 @@ namespace HostPinger.Core.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            var started = Stopwatch.GetTimestamp();
             try
             {
                 // A download that died with the process or an upload cut off by a restart leaves its
@@ -84,7 +86,28 @@ namespace HostPinger.Core.Services
 
                 var dbFactory = services.GetRequiredService<IDbContextFactory<HostPingerDbContext>>();
                 await using var db = await dbFactory.CreateDbContextAsync(stoppingToken);
-                opening.Open(await HostPingerDatabase.ReadSchemaLevelOnItsOwnAsync(db, stoppingToken));
+                var schemaLevel = await HostPingerDatabase.ReadSchemaLevelOnItsOwnAsync(db, stoppingToken);
+
+                // Ahead of Open, which lets the ping rounds go, so the line comes before anything
+                // they log. Without it nothing says the start is over: the host's own "Application
+                // started" comes before any of this, since the web server does not wait for it.
+                var startSeconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
+                if (migrationBytes > 0)
+                {
+                    logger.LogInformation(
+                        "The database is upgraded and open, {Seconds:0.0} s after the start began, {UpgradeSeconds:0.0} s "
+                        + "of them upgrading it. The ping rounds start now.",
+                        startSeconds,
+                        (DateTime.UtcNow - opening.UpgradeStartedUtc!.Value).TotalSeconds);
+                }
+                else
+                {
+                    logger.LogInformation(
+                        "The database is open, {Seconds:0.0} s after the start began. The ping rounds start now.",
+                        startSeconds);
+                }
+
+                opening.Open(schemaLevel);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

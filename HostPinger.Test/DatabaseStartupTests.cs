@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using HostPinger.Core.Data;
 using HostPinger.Core.Options;
 using HostPinger.Core.Services;
@@ -18,7 +20,7 @@ namespace HostPinger.Test
     /// it. What has to hold is that nothing that uses the database goes on before it is open, that
     /// a migration waits for the room it needs, and that a database from a newer build is refused.
     /// </summary>
-    public class DatabaseStartupTests
+    public partial class DatabaseStartupTests
     {
         /// <summary>The last migration with the attempts' times stored as text, 1.13.0's and 1.14.0's.</summary>
         private const string LastWithTextTimes = "20261016020813_AddRoundtripToPartialPingIndexes";
@@ -45,7 +47,7 @@ namespace HostPinger.Test
 
         /// <summary>
         /// Once the start says the database is open, it is migrated, an earlier run's temp file is
-        /// gone, and its schema level is known for the banner.
+        /// gone, its schema level is known for the banner, and the log has said the start is over.
         /// </summary>
         [Test]
         public async Task Host_OpensTheDatabaseInTheBackground()
@@ -53,12 +55,14 @@ namespace HostPinger.Test
             var leftover = Path.Combine(_directory, "hostpinger-backup-left-by-a-crash.tmp");
             await File.WriteAllTextAsync(leftover, "a download that died with the process");
 
-            using var host = BuildHost(new PingerOptions());
+            var log = new TestLogger<DatabaseStartup>();
+            using var host = BuildHost(new PingerOptions(), logger: log);
             await host.StartAsync();
             var opening = host.Services.GetRequiredService<DatabaseOpening>();
             await opening.Opened.WaitAsync(Patience);
             await host.StopAsync();
 
+            var info = log.Entries.Where(e => e.Level == LogLevel.Information).Select(e => e.Message).ToList();
             await using var db = new HostPingerDbContext(HostPingerDatabase.Options(_databasePath));
             Assert.Multiple(async () =>
             {
@@ -67,6 +71,8 @@ namespace HostPinger.Test
                 Assert.That(opening.SchemaLevel, Is.EqualTo(HostPingerDatabase.SchemaLevel));
                 Assert.That(opening.RollbackUnsupported, Is.True);
                 Assert.That(opening.UpgradeStartedUtc, Is.Null, "a new database is created, not upgraded");
+                Assert.That(info, Has.One.StartsWith("The database is open, ").And.EndsWith("The ping rounds start now."));
+                Assert.That(info, Has.None.Contains("upgrad"));
             });
         }
 
@@ -95,8 +101,8 @@ namespace HostPinger.Test
 
         /// <summary>
         /// An upgrade waits, without touching the file, while the disk has less free than the
-        /// migration needs, says how much it needs and has, and goes ahead at the next measurement
-        /// after there is room.
+        /// migration needs, says how much it needs and has, goes ahead at the next measurement
+        /// after there is room, and says in the log once it is done.
         /// </summary>
         [Test]
         public async Task Host_WaitsForTheRoomAnUpgradeNeedsAndUpgradesOnceThereIs()
@@ -109,7 +115,8 @@ namespace HostPinger.Test
             var fileBytes = new FileInfo(_databasePath).Length;
             var free = 1024L * 1024;
 
-            using var host = BuildHost(new PingerOptions(), () => Interlocked.Read(ref free));
+            var log = new TestLogger<DatabaseStartup>();
+            using var host = BuildHost(new PingerOptions(), () => Interlocked.Read(ref free), log);
             await host.StartAsync();
             var opening = host.Services.GetRequiredService<DatabaseOpening>();
             await WaitForAsync(() => opening.Stage == DatabaseOpeningStage.WaitingForRoom);
@@ -123,16 +130,26 @@ namespace HostPinger.Test
                 Assert.That(await PendingMigrationsAsync(), Is.Not.Empty, "migrated without the room");
             });
 
+            // Long enough that the start's time, which counts the wait, and the upgrade's, which
+            // does not, are told apart at a tenth of a second.
+            await Task.Delay(TimeSpan.FromMilliseconds(600));
             Interlocked.Exchange(ref free, long.MaxValue);
             await opening.Opened.WaitAsync(Patience);
             await host.StopAsync();
 
+            var opened = log.Entries
+                .Where(e => e.Level == LogLevel.Information)
+                .Select(e => UpgradedLine().Match(e.Message))
+                .SingleOrDefault(m => m.Success);
             Assert.Multiple(async () =>
             {
                 Assert.That(await PendingMigrationsAsync(), Is.Empty);
                 Assert.That(opening.UpgradeStartedUtc, Is.Not.Null, "an older database is upgraded");
                 Assert.That(opening.UpgradeJournalBytes, Is.Not.Null, "the journal files were never measured");
                 Assert.That(opening.IsUpgrading, Is.False, "still upgrading once open");
+                Assert.That(opened, Is.Not.Null, "the log never said the start was over");
+                Assert.That(Seconds(opened!, "upgrade"), Is.LessThan(Seconds(opened!, "start") - 0.4),
+                    "the upgrade's time counted the wait for room");
             });
         }
 
@@ -156,7 +173,8 @@ namespace HostPinger.Test
                 await command.ExecuteNonQueryAsync();
             }
 
-            using var host = BuildHost(new PingerOptions());
+            var log = new TestLogger<DatabaseStartup>();
+            using var host = BuildHost(new PingerOptions(), logger: log);
             await host.StartAsync();
             var opening = host.Services.GetRequiredService<DatabaseOpening>();
             await WaitForAsync(() => opening.Stage == DatabaseOpeningStage.Refused);
@@ -168,10 +186,18 @@ namespace HostPinger.Test
                 Assert.That(opening.Refusal, Does.Contain("newer version"));
                 Assert.That(opening.Opened.IsCompleted, Is.False);
                 Assert.That(stopping, Is.False, "the host stopped");
+                Assert.That(log.Entries.Select(e => e.Message), Has.None.Contains("is open"));
             });
         }
 
-        private IHost BuildHost(PingerOptions options, Func<long>? freeBytes = null)
+        [GeneratedRegex(@"^The database is upgraded and open, (?<start>[0-9]+[.,][0-9]) s after the start began, (?<upgrade>[0-9]+[.,][0-9]) s of them upgrading it\. The ping rounds start now\.$")]
+        private static partial Regex UpgradedLine();
+
+        /// <summary>A time the log wrote with one decimal, in whatever culture the process has.</summary>
+        private static double Seconds(Match line, string group) =>
+            double.Parse(line.Groups[group].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+
+        private IHost BuildHost(PingerOptions options, Func<long>? freeBytes = null, ILogger<DatabaseStartup>? logger = null)
         {
             var paths = PingerPaths.Resolve(_databasePath, _directory);
             return new HostBuilder()
@@ -193,7 +219,7 @@ namespace HostPinger.Test
                         provider.GetRequiredService<DatabaseOpening>(),
                         provider.GetRequiredService<DatabaseSizeLimit>(),
                         provider.GetRequiredService<IHostApplicationLifetime>(),
-                        NullLogger<DatabaseStartup>.Instance)
+                        logger ?? NullLogger<DatabaseStartup>.Instance)
                     {
                         RoomRecheckInterval = TimeSpan.FromMilliseconds(50),
                     }))
