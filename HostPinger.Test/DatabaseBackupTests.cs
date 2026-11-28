@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NUnit.Framework.Constraints;
 
 namespace HostPinger.Test
 {
@@ -44,6 +45,7 @@ namespace HostPinger.Test
         private UserSettingsStore _store = null!;
         private HostSummaryCache _summaries = null!;
         private DatabaseBackup _backup = null!;
+        private TestLogger<DatabaseBackup> _log = null!;
 
         [SetUp]
         public async Task SetUp()
@@ -70,6 +72,7 @@ namespace HostPinger.Test
                 new TestOptionsMonitor<PingerOptions>(new PingerOptions()),
                 new TestOptionsMonitor<SecurityOptions>(new SecurityOptions()));
             _summaries = new HostSummaryCache(new TestDb.Factory(_options), _store, NullLogger<HostSummaryCache>.Instance);
+            _log = new TestLogger<DatabaseBackup>();
             _backup = new DatabaseBackup(
                 new PingerPaths(_dbPath),
                 new TestDb.Factory(_options),
@@ -77,7 +80,7 @@ namespace HostPinger.Test
                 new MaintenanceGate(),
                 _fileGate,
                 _summaries,
-                NullLogger<DatabaseBackup>.Instance)
+                _log)
             {
                 BeforeReplacing = KeepWhatIsReplacedAsync,
             };
@@ -114,6 +117,11 @@ namespace HostPinger.Test
             await using var source = new HostPingerDbContext(_options);
             Assert.That(await source.PingAttempts.CountAsync(), Is.EqualTo(250),
                 "taking a snapshot must leave the live database untouched");
+            Assert.That(Lines(_log), StartingAs(new[]
+            {
+                (LogLevel.Information, "Writing a backup snapshot of about "),
+                (LogLevel.Information, "The backup snapshot is written: "),
+            }), "the log says when the copy starts and when it is done");
         }
 
         [Test]
@@ -307,8 +315,10 @@ namespace HostPinger.Test
                     Is.EqualTo("1"), "and stored in the restored file");
                 Assert.That(await ScalarAsync(_dbPath, "SELECT COUNT(*) FROM PingAttempts;"), Is.EqualTo(40_003L),
                     "the restore itself prunes nothing");
-                Assert.That(log.Entries.Select(e => e.Level), Is.EqualTo(new[] { LogLevel.Warning }));
-                Assert.That(log.Entries.Single().Message, Does.StartWith("The restored backup's size limit, 500000 MB,"));
+                Assert.That(log.Entries.Where(e => e.Level >= LogLevel.Warning).Select(e => e.Message), Has.One.Items
+                    .And.All.StartsWith("The restored backup's size limit, 500000 MB,"));
+                Assert.That(log.Entries[^1].Message, Does.StartWith("The restored backup's size limit"),
+                    "after the line that says the restore is done");
             });
         }
 
@@ -603,6 +613,7 @@ namespace HostPinger.Test
                 File.Delete(leftover);
             }
 
+            var log = new TestLogger<DatabaseBackup>();
             var backup = new DatabaseBackup(
                 new PingerPaths(brokenPath),
                 new TestDb.Factory(OptionsFor(brokenPath)),
@@ -610,11 +621,20 @@ namespace HostPinger.Test
                 new MaintenanceGate(),
                 _fileGate,
                 _summaries,
-                NullLogger<DatabaseBackup>.Instance);
+                log);
 
             Assert.That(async () => await backup.CreateSnapshotAsync(),
                 Throws.InstanceOf<IOException>().With.InnerException.InstanceOf<SqliteException>());
-            Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-backup-*"), Is.Empty);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-backup-*"), Is.Empty);
+                Assert.That(Lines(log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Writing a backup snapshot of about "),
+                    (LogLevel.Warning, "The backup snapshot was not written: "),
+                }));
+                Assert.That(log.Entries[^1].Exception, Is.InstanceOf<SqliteException>(), "with what SQLite stopped on");
+            });
         }
 
         /// <summary>
@@ -721,7 +741,8 @@ namespace HostPinger.Test
             await FillAsync(_dbPath, megabytes: 40);
             using var cancel = new CancellationTokenSource();
             var reports = new List<double>();
-            var backup = SnapshotsWatchedEvery(TimeSpan.FromMilliseconds(1));
+            var log = new TestLogger<DatabaseBackup>();
+            var backup = SnapshotsWatchedEvery(TimeSpan.FromMilliseconds(1), log);
 
             // Once the copy has begun writing, so there is a part-written file to delete.
             var cancelled = backup.CreateSnapshotAsync(
@@ -740,6 +761,11 @@ namespace HostPinger.Test
             {
                 Assert.That(reports.Max(), Is.LessThan(0.5), "stopped soon after the cancel, not at the end");
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-backup-*"), Is.Empty);
+                Assert.That(Lines(log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Writing a backup snapshot of about "),
+                    (LogLevel.Information, "The backup snapshot was cancelled after "),
+                }));
             });
             Assert.That(File.Exists(await backup.CreateSnapshotAsync().WaitAsync(Patience)), "the gate was let go of");
         }
@@ -1438,6 +1464,15 @@ namespace HostPinger.Test
                 Assert.That(upgrading.Select(r => r.Elapsed), Has.All.Not.Null);
                 Assert.That(upgrading.Select(r => r.Elapsed ?? TimeSpan.Zero), Is.Ordered);
                 Assert.That(reports[^1].Step, Is.EqualTo(RestoreStep.Replacing), "the swap comes after the upgrade");
+                Assert.That(Lines(_log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Information, "The backup was received and passed its checks, "),
+                    (LogLevel.Information, "The backup puts a password in force, "),
+                    (LogLevel.Information, "The backup comes from an older version of HostPinger, "),
+                    (LogLevel.Information, "The backup is upgraded, in "),
+                    (LogLevel.Information, "The backup is restored and in force, "),
+                }));
             });
         }
 
@@ -1474,6 +1509,13 @@ namespace HostPinger.Test
                     Is.Ordered.And.All.LessThan(1));
                 Assert.That(reports.Where(r => r.Step == RestoreStep.Replacing).Select(r => r.Fraction), Has.All.Null);
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
+                Assert.That(Lines(_log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Information, "The backup was received and passed its checks, "),
+                    (LogLevel.Information, "The backup puts a password in force, "),
+                    (LogLevel.Information, "The backup is restored and in force, "),
+                }), "nothing of an upgrade for a current backup");
             });
         }
 
@@ -1491,6 +1533,11 @@ namespace HostPinger.Test
                 Assert.That(refusal, Is.EqualTo("This file is not an SQLite database."));
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
+                Assert.That(Lines(_log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Warning, "The restore was refused: This file is not an SQLite database."),
+                }));
             });
         }
 
@@ -1504,10 +1551,8 @@ namespace HostPinger.Test
         {
             await SeedHostWithAttemptsAsync(_options, "current.example", attempts: 1);
             var upload = new UploadStream(await File.ReadAllBytesAsync(await BackupWithAsync("backup.example", BackupHash)));
-            var cramped = new DatabaseBackup(new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, NullLogger<DatabaseBackup>.Instance)
-            {
-                MeasureFreeBytes = () => 3L << 20,
-            };
+            var log = new TestLogger<DatabaseBackup>();
+            var cramped = Cramped(freeBytes: 3L << 20, log);
 
             var refusal = (await cramped.RestoreUploadAsync(upload, upload.Size, NeverAsked)).Refusal;
 
@@ -1518,6 +1563,11 @@ namespace HostPinger.Test
                 Assert.That(upload.Position, Is.Zero, "nothing of the upload was read");
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
+                Assert.That(Lines(log), Is.EqualTo(new[]
+                {
+                    (LogLevel.Warning,
+                        "The restore was refused: Receiving the backup needs about 64 MB free beside the database. The disk has 3 MB."),
+                }), "refused before it began receiving anything");
             });
         }
 
@@ -1537,6 +1587,11 @@ namespace HostPinger.Test
             Assert.Multiple(async () =>
             {
                 Assert.That(failure!.Message, Is.EqualTo("The browser could not read the file."));
+                Assert.That(Lines(_log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Warning, "The restore failed: The browser could not read the file."),
+                }));
                 Assert.That(upload.Position, Is.Positive, "it failed partway, not before the upload began");
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
@@ -1670,6 +1725,14 @@ namespace HostPinger.Test
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
                 Assert.That(_store.PasswordHash, Is.EqualTo("current-hash"), "the settings in force are the current database's");
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
+                Assert.That(Lines(_log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Information, "The backup was received and passed its checks, "),
+                    (LogLevel.Information, "The backup puts a password in force, "),
+                    (LogLevel.Information, "The restore was cancelled after "),
+                }));
+                Assert.That(_log.Entries[3].Message, Does.EndWith(" s, and nothing was replaced."));
                 Assert.That(File.Exists(await _backup.CreateSnapshotAsync().WaitAsync(Patience)), "the turn was given back");
             });
         }
@@ -1684,7 +1747,8 @@ namespace HostPinger.Test
         {
             await SeedHostWithAttemptsAsync(_options, "current.example", attempts: 1);
             var upload = new UploadStream(await File.ReadAllBytesAsync(await BackupWithAsync("backup.example", BackupHash)));
-            var backup = WaitingForAPassword(TimeSpan.FromMilliseconds(50));
+            var log = new TestLogger<DatabaseBackup>();
+            var backup = WaitingForAPassword(TimeSpan.FromMilliseconds(50), log);
             var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             var result = await backup.RestoreUploadAsync(upload, upload.Size, NeverAnswering(asked)).WaitAsync(Patience);
@@ -1694,6 +1758,13 @@ namespace HostPinger.Test
                 Assert.That(asked.Task.IsCompleted, "it did ask");
                 Assert.That(result.Refusal, Is.EqualTo(
                     "The backup's password was not given in time, so the upload was let go of and nothing was replaced."));
+                Assert.That(Lines(log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Restoring a backup: receiving its "),
+                    (LogLevel.Information, "The backup was received and passed its checks, "),
+                    (LogLevel.Information, "The backup puts a password in force, "),
+                    (LogLevel.Warning, "The restore was refused: The backup's password was not given in time, "),
+                }));
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-restore-*"), Is.Empty);
                 Assert.That(File.Exists(await backup.CreateSnapshotAsync().WaitAsync(Patience)), "the turn was given back");
@@ -2135,8 +2206,9 @@ namespace HostPinger.Test
         {
             await SeedHostWithAttemptsAsync(_options, "current.example", attempts: 1);
             var lockout = new ChangeLockout { WaitLimit = TimeSpan.FromMilliseconds(50) };
+            var log = new TestLogger<DatabaseBackup>();
             var backup = new DatabaseBackup(
-                new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, NullLogger<DatabaseBackup>.Instance, lockout);
+                new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, log, lockout);
             var upload = new UploadStream(await File.ReadAllBytesAsync(await BackupWithAsync("backup.example", hash: null)));
             var hold = (await lockout.TakeAsync(LockoutActivity.Restore)).Hold!;
             var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2151,6 +2223,11 @@ namespace HostPinger.Test
                     "The restore was left waiting too long, so it was let go of and nothing was replaced."));
                 Assert.That(upload.Position, Is.Zero, "nothing of the upload was read");
                 Assert.That(await AddressesAsync(_dbPath), Is.EqualTo(new[] { "current.example" }));
+                Assert.That(Lines(log), Is.EqualTo(new[]
+                {
+                    (LogLevel.Warning,
+                        "The restore was refused: The restore was left waiting too long, so it was let go of and nothing was replaced."),
+                }));
             });
         }
 
@@ -2186,8 +2263,9 @@ namespace HostPinger.Test
         {
             await SeedHostWithAttemptsAsync(_options, "current.example", attempts: 1);
             var lockout = new ChangeLockout { WaitLimit = TimeSpan.FromMilliseconds(300) };
+            var log = new TestLogger<DatabaseBackup>();
             var backup = new DatabaseBackup(
-                new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, NullLogger<DatabaseBackup>.Instance, lockout);
+                new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, log, lockout);
 
             var hold = (await lockout.TakeAsync(LockoutActivity.Backup)).Hold!;
             var snapshot = await backup.CreateSnapshotAsync(hold).WaitAsync(Patience);
@@ -2206,6 +2284,14 @@ namespace HostPinger.Test
                 Assert.That(refused!.Message, Is.EqualTo(
                     "The backup was left waiting too long, so it was let go of and nothing was written."));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-backup-*"), Is.EqualTo(new[] { snapshot }));
+                Assert.That(Lines(log), StartingAs(new[]
+                {
+                    (LogLevel.Information, "Writing a backup snapshot of about "),
+                    (LogLevel.Information, "The backup snapshot is written: "),
+                    (LogLevel.Warning,
+                        "The backup snapshot was not written: The backup was left waiting too long, so it was let go of and nothing was written."),
+                }));
+                Assert.That(log.Entries[^1].Exception, Is.Null, "a refusal, with nothing to log beside its reason");
             });
         }
 
@@ -2286,10 +2372,8 @@ namespace HostPinger.Test
         public async Task CreateSnapshot_RefusesWithoutRoomForTheCopyAndWritesNothing()
         {
             await SeedHostWithAttemptsAsync(_options, "current.example", attempts: 1);
-            var cramped = new DatabaseBackup(new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, NullLogger<DatabaseBackup>.Instance)
-            {
-                MeasureFreeBytes = () => 3L << 20,
-            };
+            var log = new TestLogger<DatabaseBackup>();
+            var cramped = Cramped(freeBytes: 3L << 20, log);
 
             var refusal = await Assert.ThrowsAsync<IOException>(() => cramped.CreateSnapshotAsync());
 
@@ -2298,6 +2382,12 @@ namespace HostPinger.Test
                 Assert.That(refusal!.Message, Is.EqualTo(
                     "Writing the snapshot needs about 64 MB free beside the database. The disk has 3 MB."));
                 Assert.That(Directory.EnumerateFiles(_directory, "hostpinger-backup-*"), Is.Empty);
+                Assert.That(log.Entries.Select(e => (e.Level, e.Message, e.Exception)), Is.EqualTo(new[]
+                {
+                    (LogLevel.Warning,
+                        "The backup snapshot was not written: Writing the snapshot needs about 64 MB free beside the database. The disk has 3 MB.",
+                        (Exception?)null),
+                }), "a refusal, with nothing to log beside its reason");
             });
         }
 
@@ -2325,8 +2415,9 @@ namespace HostPinger.Test
         }
 
         /// <summary>Snapshots that say how far they have got every <paramref name="interval"/>.</summary>
-        private DatabaseBackup SnapshotsWatchedEvery(TimeSpan interval) =>
-            new(new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries, NullLogger<DatabaseBackup>.Instance)
+        private DatabaseBackup SnapshotsWatchedEvery(TimeSpan interval, ILogger<DatabaseBackup>? log = null) =>
+            new(new PingerPaths(_dbPath), new TestDb.Factory(_options), _store, new MaintenanceGate(), _fileGate, _summaries,
+                log ?? NullLogger<DatabaseBackup>.Instance)
             {
                 SnapshotProgressInterval = interval,
             };
@@ -2388,7 +2479,7 @@ namespace HostPinger.Test
         }
 
         /// <summary>A restore that waits <paramref name="wait"/> at a backup's password, for all the answers together.</summary>
-        private DatabaseBackup WaitingForAPassword(TimeSpan wait) =>
+        private DatabaseBackup WaitingForAPassword(TimeSpan wait, ILogger<DatabaseBackup>? log = null) =>
             new(
                 new PingerPaths(_dbPath),
                 new TestDb.Factory(_options),
@@ -2396,8 +2487,29 @@ namespace HostPinger.Test
                 new MaintenanceGate(),
                 _fileGate,
                 _summaries,
-                NullLogger<DatabaseBackup>.Instance,
+                log ?? NullLogger<DatabaseBackup>.Instance,
                 new ChangeLockout { WaitLimit = wait });
+
+        /// <summary>The level and message of each line <paramref name="log"/> has, in order.</summary>
+        private static IEnumerable<(LogLevel Level, string Message)> Lines(TestLogger<DatabaseBackup> log) =>
+            log.Entries.Select(e => (e.Level, e.Message));
+
+        /// <summary>
+        /// Lines at these levels, in this order, whose messages start as these do: the sizes and
+        /// times that follow are the machine's.
+        /// </summary>
+        /// <remarks>
+        /// Only the logged message may run on past the expected start. A comparer that let either
+        /// side be the shorter would pass a refusal logged without its reason, which renders as a
+        /// prefix of the expected line. NUnit does not promise which side it hands the comparer
+        /// first, so the expected side is told apart by being one of <paramref name="expected"/>.
+        /// </remarks>
+        private static EqualConstraint StartingAs(params (LogLevel Level, string Start)[] expected) =>
+            Is.EqualTo(expected).Using<(LogLevel Level, string Message)>((x, y) =>
+            {
+                var (start, logged) = expected.Contains(x) ? (x, y) : (y, x);
+                return start.Level == logged.Level && logged.Message.StartsWith(start.Message, StringComparison.Ordinal);
+            });
 
         /// <summary>Somebody who gives <paramref name="password"/> every time they are asked.</summary>
         private static Func<string?, CancellationToken, Task<string>> Answering(string password) =>

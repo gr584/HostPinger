@@ -58,6 +58,8 @@ namespace HostPinger.Core.Services
 
         private const string FailedCheck = "The file failed SQLite's integrity check.";
 
+        private const double BytesPerMb = 1024 * 1024;
+
         /// <summary>
         /// How often the check of an upload is asked whether to go on, and says how far it has got:
         /// every so many pages while SQLite walks the file's pages, and every so many steps of its
@@ -260,28 +262,48 @@ namespace HostPinger.Core.Services
                 },
                 CancellationToken.None);
 
+        /// <remarks>
+        /// The log says when the copy starts and how it ended: written, with its size and how long
+        /// it took, cancelled, or not written and why, which the page shows only to whoever asked.
+        /// </remarks>
         private async Task<string> CreateSnapshotOnThisThreadAsync(
             ChangeLockout.Hold? given,
             IProgress<double>? progress,
             CancellationToken cancellationToken)
         {
-            var take = await HoldForAsync(given, LockoutActivity.Backup, SnapshotLeftWaiting, cancellationToken);
-            if (take.Hold is not { } hold)
-            {
-                throw new IOException(take.Refusal);
-            }
-
+            var started = Stopwatch.GetTimestamp();
             try
             {
-                return await WriteSnapshotAsync(progress, cancellationToken);
+                var take = await HoldForAsync(given, LockoutActivity.Backup, SnapshotLeftWaiting, cancellationToken);
+                if (take.Hold is not { } hold)
+                {
+                    throw new IOException(take.Refusal);
+                }
+
+                try
+                {
+                    return await WriteSnapshotAsync(started, progress, cancellationToken);
+                }
+                finally
+                {
+                    hold.Dispose();
+                }
             }
-            finally
+            catch (OperationCanceledException)
             {
-                hold.Dispose();
+                // WriteSnapshotAsync deletes whatever it had written, however it stops.
+                logger.LogInformation(
+                    "The backup snapshot was cancelled after {Seconds:0.0} s, and nothing of it was kept.", SecondsSince(started));
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(CauseOf(ex), "The backup snapshot was not written: {Reason}", ex.Message);
+                throw;
             }
         }
 
-        private async Task<string> WriteSnapshotAsync(IProgress<double>? progress, CancellationToken cancellationToken)
+        private async Task<string> WriteSnapshotAsync(long started, IProgress<double>? progress, CancellationToken cancellationToken)
         {
             var snapshotPath = TempPath(SnapshotPrefix);
 
@@ -307,6 +329,9 @@ namespace HostPinger.Core.Services
                     {
                         throw new IOException(noRoom);
                     }
+
+                    logger.LogInformation(
+                        "Writing a backup snapshot of about {DataMb:0.0} MB beside the database.", dataBytes / BytesPerMb);
 
                     await using var command = connection.CreateCommand();
                     command.CommandText = "VACUUM INTO $path;";
@@ -360,6 +385,10 @@ namespace HostPinger.Core.Services
                 throw new IOException(ex.Message, ex);
             }
 
+            logger.LogInformation(
+                "The backup snapshot is written: {SnapshotMb:0.0} MB, in {Seconds:0.0} s.",
+                new FileInfo(snapshotPath).Length / BytesPerMb,
+                SecondsSince(started));
             progress?.Report(1);
             return snapshotPath;
         }
@@ -657,22 +686,26 @@ namespace HostPinger.Core.Services
         /// <returns>The backup's size limit and what it was lowered to, or null where it fit.</returns>
         internal Task<SizeLimitLowered?> RestoreAsync(string candidatePath, CancellationToken cancellationToken = default) =>
             Task.Run(
-                async () =>
+                () =>
                 {
-                    var take = await HoldForAsync(null, LockoutActivity.Restore, RestoreLeftWaiting, cancellationToken);
-                    if (take.Hold is not { } hold)
+                    var started = Stopwatch.GetTimestamp();
+                    return LogRestoreOutcomeAsync(started, async () =>
                     {
-                        throw new IOException(take.Refusal);
-                    }
+                        var take = await HoldForAsync(null, LockoutActivity.Restore, RestoreLeftWaiting, cancellationToken);
+                        if (take.Hold is not { } hold)
+                        {
+                            throw new IOException(take.Refusal);
+                        }
 
-                    try
-                    {
-                        return await RestoreOnThisThreadAsync(candidatePath, cancellationToken);
-                    }
-                    finally
-                    {
-                        hold.Dispose();
-                    }
+                        try
+                        {
+                            return await RestoreOnThisThreadAsync(candidatePath, started, cancellationToken);
+                        }
+                        finally
+                        {
+                            hold.Dispose();
+                        }
+                    });
                 },
                 CancellationToken.None);
 
@@ -747,6 +780,11 @@ namespace HostPinger.Core.Services
             }
         }
 
+        /// <remarks>
+        /// The log follows it: the start, the file received and checked, a wait for its password,
+        /// an upgrade, and how it ended. Refusals and failures, which the page shows only to whoever
+        /// restored, are warnings.
+        /// </remarks>
         private async Task<RestoreResult> RestoreUploadCoreAsync(
             ChangeLockout.Hold? given,
             Stream source,
@@ -755,58 +793,102 @@ namespace HostPinger.Core.Services
             IProgress<RestoreProgress>? progress,
             CancellationToken cancellationToken)
         {
-            var take = await HoldForAsync(given, LockoutActivity.Restore, RestoreLeftWaiting, cancellationToken);
-            if (take.Hold is not { } hold)
+            var started = Stopwatch.GetTimestamp();
+            return await LogRestoreOutcomeAsync(started, async () =>
             {
-                return new RestoreResult(take.Refusal);
-            }
-
-            try
-            {
-                if (RoomRefusal(length, "Receiving the backup") is { } noRoom)
+                var take = await HoldForAsync(given, LockoutActivity.Restore, RestoreLeftWaiting, cancellationToken);
+                if (take.Hold is not { } hold)
                 {
-                    return new RestoreResult(noRoom);
+                    return Refused(take.Refusal);
                 }
 
-                var candidatePath = CreateRestoreTempPath();
                 try
                 {
-                    progress?.Report(new RestoreProgress(RestoreStep.Receiving, 0));
-                    await ReceiveAsync(source, candidatePath, length, progress, cancellationToken);
-
-                    progress?.Report(new RestoreProgress(RestoreStep.Checking, null));
-                    var checking = progress is null
-                        ? null
-                        : new CheckReports(fraction => progress.Report(new RestoreProgress(RestoreStep.Checking, fraction)));
-                    if (await ValidateBackupAsync(candidatePath, checking, cancellationToken) is { } invalid)
+                    if (RoomRefusal(length, "Receiving the backup") is { } noRoom)
                     {
-                        return new RestoreResult(invalid);
+                        return Refused(noRoom);
                     }
 
-                    // After the file's own checks, so that nobody is asked for the password of a file
-                    // that they would turn away.
-                    if (await PasswordRefusalAsync(candidatePath, askPassword, hold, cancellationToken) is { } notGiven)
+                    logger.LogInformation("Restoring a backup: receiving its {UploadMb:0.0} MB.", length / BytesPerMb);
+                    var candidatePath = CreateRestoreTempPath();
+                    try
                     {
-                        return new RestoreResult(notGiven);
-                    }
+                        progress?.Report(new RestoreProgress(RestoreStep.Receiving, 0));
+                        await ReceiveAsync(source, candidatePath, length, progress, cancellationToken);
 
-                    progress?.Report(new RestoreProgress(RestoreStep.Replacing, null));
-                    var lowered = await Task.Run(() => RestoreOnThisThreadAsync(candidatePath, cancellationToken, progress), CancellationToken.None);
-                    return new RestoreResult(Refusal: null, lowered);
+                        progress?.Report(new RestoreProgress(RestoreStep.Checking, null));
+                        var checking = progress is null
+                            ? null
+                            : new CheckReports(fraction => progress.Report(new RestoreProgress(RestoreStep.Checking, fraction)));
+                        if (await ValidateBackupAsync(candidatePath, checking, cancellationToken) is { } invalid)
+                        {
+                            return Refused(invalid);
+                        }
+
+                        logger.LogInformation(
+                            "The backup was received and passed its checks, {Seconds:0.0} s after the restore began.",
+                            SecondsSince(started));
+
+                        // After the file's own checks, so that nobody is asked for the password of a file
+                        // that they would turn away.
+                        if (await PasswordRefusalAsync(candidatePath, askPassword, hold, cancellationToken) is { } notGiven)
+                        {
+                            return Refused(notGiven);
+                        }
+
+                        progress?.Report(new RestoreProgress(RestoreStep.Replacing, null));
+                        var lowered = await Task.Run(
+                            () => RestoreOnThisThreadAsync(candidatePath, started, cancellationToken, progress), CancellationToken.None);
+                        return new RestoreResult(Refusal: null, lowered);
+                    }
+                    finally
+                    {
+                        // The swap consumes the file; this catches every earlier exit — an upload that
+                        // failed, a file refused, a password not given, a restore that replaced nothing
+                        // — and what SQLite left beside it. A backup copied off a live database is in
+                        // WAL mode, and the read-only connections that check one leave a -wal and -shm
+                        // behind them.
+                        DeleteTempFile(candidatePath);
+                    }
                 }
                 finally
                 {
-                    // The swap consumes the file; this catches every earlier exit — an upload that
-                    // failed, a file refused, a password not given, a restore that replaced nothing
-                    // — and what SQLite left beside it. A backup copied off a live database is in
-                    // WAL mode, and the read-only connections that check one leave a -wal and -shm
-                    // behind them.
-                    DeleteTempFile(candidatePath);
+                    hold.Dispose();
                 }
-            }
-            finally
+            });
+
+            RestoreResult Refused(string? refusal)
             {
-                hold.Dispose();
+                logger.LogWarning("The restore was refused: {Refusal}", refusal);
+                return new RestoreResult(refusal);
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="restore"/>, begun at <paramref name="started"/>, and logs how it
+        /// ended if it threw: cancelled, or failed and why. The restore logs its success itself, and
+        /// a refusal where it makes one.
+        /// </summary>
+        /// <remarks>
+        /// A cancel never comes after the swap, which nothing past it can be stopped from, so a
+        /// cancelled restore has replaced nothing; the messages of its failures say so themselves.
+        /// </remarks>
+        private async Task<T> LogRestoreOutcomeAsync<T>(long started, Func<Task<T>> restore)
+        {
+            try
+            {
+                return await restore();
+            }
+            catch (OperationCanceledException)
+            {
+                logger.LogInformation(
+                    "The restore was cancelled after {Seconds:0.0} s, and nothing was replaced.", SecondsSince(started));
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(CauseOf(ex), "The restore failed: {Reason}", ex.Message);
+                throw;
             }
         }
 
@@ -855,6 +937,10 @@ namespace HostPinger.Core.Services
             {
                 return PasswordNotGiven;
             }
+
+            logger.LogInformation(
+                "The backup puts a password in force, so the restore waits up to {Minutes} minute(s) for it to be given.",
+                _lockout.WaitLimit.TotalMinutes);
 
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, hold.Ended);
             string? refused = null;
@@ -963,6 +1049,7 @@ namespace HostPinger.Core.Services
 
         private async Task<SizeLimitLowered?> RestoreOnThisThreadAsync(
             string candidatePath,
+            long started,
             CancellationToken cancellationToken,
             IProgress<RestoreProgress>? progress = null)
         {
@@ -1008,6 +1095,8 @@ namespace HostPinger.Core.Services
             {
                 logger.LogWarning(ex, "The hosts could not be read straight after the restore; the pages take them at the next read that works.");
             }
+
+            logger.LogInformation("The backup is restored and in force, {Seconds:0.0} s after the restore began.", SecondsSince(started));
 
             if (lowered is { } limit)
             {
@@ -1142,26 +1231,31 @@ namespace HostPinger.Core.Services
         /// would. While it runs, <paramref name="progress"/> hears the time it has taken and what its
         /// journal files have written, as the start's banner shows, and the swap once it is done.
         /// </summary>
-        private static async Task UpgradeCandidateAsync(
+        private async Task UpgradeCandidateAsync(
             HostPingerDbContext db,
             string candidatePath,
             IProgress<RestoreProgress>? progress,
             CancellationToken cancellationToken)
         {
-            if (progress is null || await HostPingerDatabase.MigrationRoomBytesAsync(db, candidatePath, cancellationToken) == 0)
+            if (await HostPingerDatabase.MigrationRoomBytesAsync(db, candidatePath, cancellationToken) == 0)
             {
                 await HostPingerDatabase.InitializeAsync(db, cancellationToken);
                 return;
             }
 
+            logger.LogInformation(
+                "The backup comes from an older version of HostPinger, so it is upgraded before it replaces the database, "
+                + "which takes as long as a start after an update would. The ping rounds go on meanwhile.");
             var started = Stopwatch.GetTimestamp();
             using var sampling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var sampler = JournalFiles.SampleAsync(
-                candidatePath,
-                JournalFiles.SampleInterval,
-                written => progress.Report(new RestoreProgress(
-                    RestoreStep.Upgrading, null, written, Stopwatch.GetElapsedTime(started))),
-                sampling.Token);
+            var sampler = progress is null
+                ? Task.CompletedTask
+                : JournalFiles.SampleAsync(
+                    candidatePath,
+                    JournalFiles.SampleInterval,
+                    written => progress.Report(new RestoreProgress(
+                        RestoreStep.Upgrading, null, written, Stopwatch.GetElapsedTime(started))),
+                    sampling.Token);
             try
             {
                 await HostPingerDatabase.InitializeAsync(db, cancellationToken);
@@ -1172,7 +1266,8 @@ namespace HostPinger.Core.Services
                 await sampler;
             }
 
-            progress.Report(new RestoreProgress(RestoreStep.Replacing, null));
+            logger.LogInformation("The backup is upgraded, in {Seconds:0.0} s.", SecondsSince(started));
+            progress?.Report(new RestoreProgress(RestoreStep.Replacing, null));
         }
 
         private async Task ReplaceAsync(
@@ -1417,6 +1512,15 @@ namespace HostPinger.Core.Services
             command.CommandText = sql;
             return await command.ExecuteScalarAsync(cancellationToken);
         }
+
+        private static double SecondsSince(long started) => Stopwatch.GetElapsedTime(started).TotalSeconds;
+
+        /// <summary>
+        /// What a failure's log line carries beside its message: for an <see cref="IOException"/>,
+        /// which is what this class's own refusals and failures are, the exception it wraps, if
+        /// any, since the message says the rest; for anything else, the exception itself.
+        /// </summary>
+        private static Exception? CauseOf(Exception ex) => ex is IOException ? ex.InnerException : ex;
 
         /// <summary>Deletes a temp file and whatever SQLite keeps beside it.</summary>
         private static void DeleteTempFile(string path)
