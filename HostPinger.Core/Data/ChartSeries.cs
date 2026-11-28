@@ -217,8 +217,14 @@ namespace HostPinger.Core.Data
         {
             // Rounded up, as a lower bound has to be; see StoredTime.
             var fromUtc = StoredTime.Ceiling(queryStartUtc);
+
+            // Which attempts the limit keeps makes no difference to how many it keeps, but EF
+            // warns about any limit on unordered rows, once a process, into the service's log. The
+            // ordering is the one IX_PingAttempts_HostId_TimestampUtc already reads the range in,
+            // so SQLite satisfies it without sorting and still stops at the limit.
             return await db.PingAttempts.AsNoTracking()
                 .Where(a => a.HostId == hostId && a.TimestampUtc >= fromUtc && a.TimestampUtc <= rangeEndUtc)
+                .OrderBy(a => a.TimestampUtc)
                 .Take(bucketCount + 1)
                 .CountAsync(cancellationToken) <= bucketCount;
         }

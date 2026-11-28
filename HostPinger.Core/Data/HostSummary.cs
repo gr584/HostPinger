@@ -130,6 +130,12 @@ namespace HostPinger.Core.Data
         /// run seeks IX_PingAttempts_Answered, which holds only answered pings, so it steps over
         /// none of the run however long the run is.
         /// </para>
+        /// <para>
+        /// The two counts that stop at the threshold order the attempts they limit, although which
+        /// attempts the limit keeps makes no difference to how many it keeps. EF warns about any
+        /// limit on unordered rows, and the ordering is the one each count's index already reads
+        /// in, so SQLite satisfies it without sorting and the count still stops at the threshold.
+        /// </para>
         /// </remarks>
         internal static IQueryable<HostSummaryRow> BuildQuery(HostPingerDbContext db, int missesToDown) =>
             from h in db.Hosts.AsNoTracking()
@@ -164,6 +170,7 @@ namespace HostPinger.Core.Data
                             .OrderByDescending(s => s.TimestampUtc)
                             .Select(s => (DateTime?)s.TimestampUtc)
                             .FirstOrDefault() ?? DateTime.MinValue))
+                        .OrderBy(a => a.TimestampUtc)
                         .Take(missesToDown)
                         .Count() == missesToDown)
                 .OrderByDescending(x => x.TimestampUtc)
@@ -217,6 +224,7 @@ namespace HostPinger.Core.Data
                 // the threshold for the same reason as above.
                 MissedPings = h.PingAttempts
                     .Where(a => a.RoundtripMs == null && a.TimestampUtc > (lastAnsweredUtc ?? DateTime.MinValue))
+                    .OrderBy(a => a.TimestampUtc)
                     .Take(missesToDown)
                     .Count(),
             };

@@ -25,6 +25,7 @@ namespace HostPinger.Test
             _dbPath = Path.Combine(Path.GetTempPath(), $"hostpinger-chart-{Guid.NewGuid():N}.db");
             _options = new DbContextOptionsBuilder<HostPingerDbContext>()
                 .UseSqlite($"Data Source={_dbPath}")
+                .ConfigureWarnings(TestDb.RefuseUnorderedLimits)
                 .Options;
             await using var db = new HostPingerDbContext(_options);
             await db.Database.EnsureCreatedAsync();
