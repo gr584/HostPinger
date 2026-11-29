@@ -77,7 +77,7 @@ async function followDatabaseOpening() {
 }
 
 function reloadSeconds() {
-    return Number(document.getElementById("database-not-open")?.dataset.reloadSeconds) || 3;
+    return Number(document.getElementById("database-not-open")?.dataset.reloadSeconds) || 5;
 }
 
 setTimeout(followDatabaseOpening, reloadSeconds() * 1000);
