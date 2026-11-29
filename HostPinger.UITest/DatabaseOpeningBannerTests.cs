@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HostPinger.Core.Data;
 using HostPinger.Core.Options;
 using HostPinger.Core.Services;
@@ -88,7 +89,6 @@ namespace HostPinger.UITest
         [Test]
         public async Task AnUpgradeUnderWayShowsItsProgressAndThenThePage()
         {
-            var databasePath = "";
             SqliteConnection? holder = null;
             try
             {
@@ -97,12 +97,7 @@ namespace HostPinger.UITest
                     PrepareDatabase = path =>
                     {
                         SeedBeforeTheConversion(path);
-                        databasePath = path;
-                        holder = new SqliteConnection($"Data Source={path};Pooling=False");
-                        holder.Open();
-                        using var begin = holder.CreateCommand();
-                        begin.CommandText = "BEGIN IMMEDIATE;";
-                        begin.ExecuteNonQuery();
+                        holder = HoldWriteLock(path);
                     },
                     ReadyAt = "Opening",
                 });
@@ -127,6 +122,52 @@ namespace HostPinger.UITest
 
                 await Assertions.Expect(HostsHeading).ToBeVisibleAsync(new() { Timeout = (float)Patience.TotalMilliseconds });
                 await Assertions.Expect(Notice).ToContainTextAsync("1.14.0 and earlier cannot read");
+                await Assertions.Expect(LockButton).ToBeVisibleAsync();
+            }
+            finally
+            {
+                holder?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// A page left open while the service restarts into an upgrade shows the banner while it
+        /// runs, rather than trying to rejoin until it is done: its circuit went with the process
+        /// before it, and none can be had until the database is open. Then the page again, as above.
+        /// </summary>
+        [Test]
+        public async Task APageLeftOpenAcrossARestartIntoAnUpgradeShowsTheUpgrade()
+        {
+            SqliteConnection? holder = null;
+            try
+            {
+                await using var app = await WebApp.StartAsync(new WebAppStart());
+                await GoAsync(app);
+
+                // Its circuit answering first: one dropped before it has started is not rejoined
+                // at all, and the page would stay as it is whatever the restart did.
+                await OpenOverlayAsync();
+
+                await app.RestartAsync(
+                    path =>
+                    {
+                        SeedBeforeTheConversion(path);
+                        holder = HoldWriteLock(path);
+                    },
+                    readyAt: "Opening");
+
+                // Not loaded by the test: the page left open has to get there itself, and soon,
+                // well inside the 30 seconds the migration waits for the lock before it gives up.
+                // Opening or upgrading, which it says depending on which moment it is drawn in.
+                await Assertions.Expect(Notice).ToContainTextAsync(
+                    new Regex("(opening|upgrading) its database"),
+                    new() { Timeout = 15_000 });
+                await AssertNoPageAsync();
+
+                holder!.Dispose();
+                holder = null;
+
+                await Assertions.Expect(HostsHeading).ToBeVisibleAsync(new() { Timeout = (float)Patience.TotalMilliseconds });
                 await Assertions.Expect(LockButton).ToBeVisibleAsync();
             }
             finally
@@ -162,6 +203,20 @@ namespace HostPinger.UITest
                 "INSERT INTO UserSettings (Key, Value) VALUES "
                 + $"('{UserSettingsStore.PasswordHashKey}', '{PasswordHash.Hash(WebApp.Password)}'), "
                 + $"('{PingerOptions.SectionName}:{nameof(PingerOptions.IntervalSeconds)}', '86400');");
+        }
+
+        /// <summary>
+        /// Takes the database's write lock and keeps it until the connection is disposed, so that a
+        /// migration of it waits.
+        /// </summary>
+        private static SqliteConnection HoldWriteLock(string path)
+        {
+            var holder = new SqliteConnection($"Data Source={path};Pooling=False");
+            holder.Open();
+            using var begin = holder.CreateCommand();
+            begin.CommandText = "BEGIN IMMEDIATE;";
+            begin.ExecuteNonQuery();
+            return holder;
         }
 
         private static void Execute(string path, string sql)

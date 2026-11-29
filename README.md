@@ -365,8 +365,8 @@ service, locked or not.
   rebuilds an index, or rebuilds the table of ping attempts itself, does it over the history
   already recorded — on a database near its size limit that is the one kind of upgrade that takes
   noticeable time, a minute or two, and longer on a slow machine. The pages answer meanwhile, with
-  a banner saying the database is being opened in place of the page, and no pings are recorded
-  until it is done. An upgrade needs about half the database's size free on its disk while it
+  a banner saying the database is being opened in place of the page, a page left open across the
+  restart included, and no pings are recorded until it is done. An upgrade needs about half the database's size free on its disk while it
   runs; with less, it waits, the banner says how much it needs, and the disk is measured again
   every minute until there is room. A start interrupted anyway — a reboot, a stop — leaves nothing
   to repair: the next start begins that migration again.

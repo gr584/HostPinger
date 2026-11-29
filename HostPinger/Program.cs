@@ -185,7 +185,9 @@ namespace HostPinger
             // backup download, and any interactive circuit, whose pages read the database and are
             // not drawn inside the layout's check. Refused by path as well as by method, since a
             // circuit's WebSocket can open with a GET. Answered as unavailable for now, which is
-            // what it is.
+            // what it is. Blazor's client reads the refusal as the server still being away, rather
+            // than as its circuit being gone with the process before, which it is; so a page left
+            // open across the restart asks /health, and loads itself again (ReconnectModal.razor.js).
             var opening = app.Services.GetRequiredService<DatabaseOpening>();
             app.Use(async (context, next) =>
             {

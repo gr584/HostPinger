@@ -13,10 +13,43 @@ function handleReconnectStateChanged(event) {
         reconnectModal.showModal();
     } else if (event.detail.state === "hide") {
         reconnectModal.close();
+    } else if (event.detail.state === "retrying") {
+        reloadIfDatabaseIsNotOpen();
     } else if (event.detail.state === "failed") {
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
+        reloadIfDatabaseIsNotOpen();
     } else if (event.detail.state === "rejected") {
         location.reload();
+    }
+}
+
+let askingHealth = false;
+
+// A service that answers while its database is not open yet has just started, an upgrade perhaps
+// under way, and takes no circuit until the database is open (Program.cs): Blazor reads that refusal
+// as the server still being away, and would go on trying to rejoin until then. The circuit went
+// with the process before it, so the page is loaded again instead, which draws what the start is
+// waiting for and reloads itself into the page once it is open. Asked once at a time; "retrying"
+// comes every second of the wait between attempts.
+async function reloadIfDatabaseIsNotOpen() {
+    if (askingHealth) {
+        return;
+    }
+
+    askingHealth = true;
+    try {
+        // Bounded, so that a request lost with the old process's connection does not hold up the ones after it.
+        const response = await fetch(new URL("health", document.baseURI), {
+            cache: "no-store",
+            signal: AbortSignal.timeout(5000),
+        });
+        if (response.ok && await response.json() !== "Healthy") {
+            location.reload();
+        }
+    } catch {
+        // Not answering yet, not in time, or not with the stage: Blazor's own attempts carry on.
+    } finally {
+        askingHealth = false;
     }
 }
 
@@ -42,6 +75,7 @@ async function retry() {
     } catch (err) {
         // We got an exception, server is currently unavailable
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
+        await reloadIfDatabaseIsNotOpen();
     }
 }
 

@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using HostPinger.Core.Data;
 using HostPinger.Core.Options;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace HostPinger.UITest
@@ -134,17 +135,41 @@ namespace HostPinger.UITest
         /// everything it keeps on disk is still there. Killed rather than asked to stop, which a
         /// test cannot do portably; nothing a restart is about lies between the two.
         /// </summary>
-        public async Task RestartAsync()
+        public Task RestartAsync() => RestartAsync(replaceDatabase: null, _how.ReadyAt);
+
+        /// <summary>
+        /// Restarts this instance as an upgrade of the service would find it: stopped, then started
+        /// on the database <paramref name="replaceDatabase"/> writes in place of the one it had, as
+        /// an earlier release left it, with the same data protection keys and address. Ready once
+        /// /health says <paramref name="readyAt"/>, the stage the test needs the start to have got to.
+        /// A null <paramref name="replaceDatabase"/> keeps the database as it was, as
+        /// <see cref="RestartAsync()"/> does.
+        /// </summary>
+        public async Task RestartAsync(Action<string>? replaceDatabase, string readyAt)
         {
             await StopAsync();
             _process.Dispose();
 
             // So that a launch that fails before it has a process leaves DisposeAsync nothing to stop.
             _process = null!;
-            await LaunchAsync();
+            if (replaceDatabase is not null)
+            {
+                // SeedSettings left a pooled connection open on the file, which must not outlive it.
+                SqliteConnection.ClearAllPools();
+                foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })
+                {
+                    File.Delete(DatabasePath + suffix);
+                }
+
+                replaceDatabase(DatabasePath);
+            }
+
+            await LaunchAsync(readyAt);
         }
 
-        private async Task LaunchAsync()
+        private Task LaunchAsync() => LaunchAsync(_how.ReadyAt);
+
+        private async Task LaunchAsync(string readyAt)
         {
             var assemblyPath = Path.Combine(_directory, "HostPinger.dll");
             var start = new ProcessStartInfo("dotnet")
@@ -185,7 +210,7 @@ namespace HostPinger.UITest
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
 
-            await WaitUntilAnsweringAsync(_output, _how.ReadyAt);
+            await WaitUntilAnsweringAsync(_output, readyAt);
             await CheckItServesTheFrameworkScriptAsync();
         }
 
