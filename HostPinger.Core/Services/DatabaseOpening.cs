@@ -76,18 +76,6 @@ namespace HostPinger.Core.Services
         /// <summary>Why a refused database was refused, as the start logged it.</summary>
         public string? Refusal { get; private set; }
 
-        /// <summary>
-        /// The database's schema level once it is open (<see cref="HostPingerDatabase.SchemaLevel"/>),
-        /// zero before then.
-        /// </summary>
-        public long SchemaLevel { get; private set; }
-
-        /// <summary>
-        /// Whether HostPinger 1.14.0 and earlier can no longer read the database, so that going back to
-        /// one of them is not supported.
-        /// </summary>
-        public bool RollbackUnsupported => IsOpen && SchemaLevel >= 1;
-
         internal void WaitForRoom(long neededBytes, long freeBytes)
         {
             RoomNeededBytes = neededBytes;
@@ -112,10 +100,9 @@ namespace HostPinger.Core.Services
             Stage = DatabaseOpeningStage.Refused;
         }
 
-        internal void Open(long schemaLevel)
+        internal void Open()
         {
             IsUpgrading = false;
-            SchemaLevel = schemaLevel;
             Stage = DatabaseOpeningStage.Open;
             _loaded.TrySetResult();
             _opened.TrySetResult();

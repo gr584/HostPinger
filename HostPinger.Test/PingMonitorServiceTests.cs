@@ -950,7 +950,7 @@ namespace HostPinger.Test
                 await Task.Delay(TimeSpan.FromSeconds(1.5));
                 Assert.That(sender.CallCount, Is.Zero, "a round ran before the database was open");
 
-                opening.Open(HostPingerDatabase.SchemaLevel);
+                opening.Open();
                 var deadline = DateTime.UtcNow.AddSeconds(30);
                 while (sender.CallCount == 0 && DateTime.UtcNow < deadline)
                 {

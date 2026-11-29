@@ -32,26 +32,55 @@ let askingHealth = false;
 // waiting for and reloads itself into the page once it is open. Asked once at a time; "retrying"
 // comes every second of the wait between attempts.
 async function reloadIfDatabaseIsNotOpen() {
+    const stage = await askHealth();
+    if (stage !== null && stage !== "Healthy") {
+        location.reload();
+    }
+}
+
+// The stage /health says the start has got to, or null when the service does not answer in time,
+// or the page is already asking. Bounded, so that a request lost with the old process's connection
+// does not hold up the ones after it.
+async function askHealth() {
     if (askingHealth) {
-        return;
+        return null;
     }
 
     askingHealth = true;
     try {
-        // Bounded, so that a request lost with the old process's connection does not hold up the ones after it.
         const response = await fetch(new URL("health", document.baseURI), {
             cache: "no-store",
             signal: AbortSignal.timeout(5000),
         });
-        if (response.ok && await response.json() !== "Healthy") {
-            location.reload();
-        }
+        return response.ok ? await response.json() : null;
     } catch {
-        // Not answering yet, not in time, or not with the stage: Blazor's own attempts carry on.
+        // Not answering yet, not in time, or not with the stage: asked again later.
+        return null;
     } finally {
         askingHealth = false;
     }
 }
+
+// What MainLayout draws in place of the page until the database is open is loaded again every few
+// seconds, as its marker says, so that it moves on and gives way to the page once the database is
+// open. Loaded only when the service answers: a reload while it is down, as it is across a restart,
+// would put the browser's own error page in its place, which nothing loads again. Looked for at
+// every turn rather than once, since an enhanced navigation can bring the marker in.
+async function followDatabaseOpening() {
+    const marker = document.getElementById("database-not-open");
+    if (marker && await askHealth() !== null) {
+        location.reload();
+        return;
+    }
+
+    setTimeout(followDatabaseOpening, reloadSeconds() * 1000);
+}
+
+function reloadSeconds() {
+    return Number(document.getElementById("database-not-open")?.dataset.reloadSeconds) || 3;
+}
+
+setTimeout(followDatabaseOpening, reloadSeconds() * 1000);
 
 async function retry() {
     document.removeEventListener("visibilitychange", retryWhenDocumentBecomesVisible);

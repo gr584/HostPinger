@@ -27,10 +27,11 @@
                 @* Until the start has opened the database, no page is drawn: each reads it, or what is
                    loaded from it, the lock included. Loaded again every few seconds while it opens, to
                    show the page once it is open and move an upgrade's progress on, and less often while
-                   it waits for room or is refused, which last. *@
-                <HeadContent>
-                    <meta http-equiv="refresh" content="@(Opening.Stage == DatabaseOpeningStage.Opening ? 3 : 10)" />
-                </HeadContent>
+                   it waits for room or is refused, which last. Loaded by ReconnectModal.razor.js, and
+                   only once the service answers, rather than by a meta refresh: one that fired while
+                   the service was down, restarted after space was freed or a refused database was
+                   replaced, would leave the browser on its own error page, which nothing reloads. *@
+                <div hidden id="database-not-open" data-reload-seconds="@(Opening.Stage == DatabaseOpeningStage.Opening ? 3 : 10)"></div>
             }
         </article>
     </main>

@@ -99,8 +99,9 @@ namespace HostPinger.UITest
         /// The change the lockout is for: while a restore is under way from one browser, another
         /// cannot change the password, which the restore would otherwise go on to replace without
         /// asking again. The form was on screen before the restore's button was pressed, so it is
-        /// the posting that is refused, and the page says so when it is opened meanwhile. The
-        /// password is the run's own afterwards: the browser that was restoring is still unlocked.
+        /// the posting that is refused, and the page says so until the restore is over, which it
+        /// hears of without being loaded again. The password is the run's own afterwards: the
+        /// browser that was restoring is still unlocked.
         /// </summary>
         [Test]
         public async Task Restore_UnderWayKeepsAnotherBrowserFromChangingThePassword()
@@ -122,7 +123,6 @@ namespace HostPinger.UITest
 
             await Button(Dialog, "Cancel").ClickAsync();
             await Assertions.Expect(Page.Locator(".lockout-status")).ToHaveCountAsync(0);
-            await Other.GotoAsync($"{BaseUrl}/password");
             await Assertions.Expect(Other.Locator(".lockout-notice")).ToHaveCountAsync(0);
             await GoAsync("/configuration");
             await Assertions.Expect(Button("Unlocked")).ToBeVisibleAsync();

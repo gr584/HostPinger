@@ -1,0 +1,39 @@
+@rendermode InteractiveServer
+@using HostPinger.Core.Services
+@inject ChangeLockout Lockout
+@implements IDisposable
+
+@*
+    What a backup or a restore under way from another browser holds back, for a page that is
+    otherwise rendered statically: live, so that it goes once the backup or the restore has
+    finished, where the page around it would go on saying it was under way until it was loaded
+    again.
+*@
+@if (_underWay is { } underWay)
+{
+    <div class="alert alert-warning py-2 lockout-notice" role="status">@Held(underWay)</div>
+}
+
+@code {
+    private LockoutActivity? _underWay;
+
+    /// <summary>What the notice says, which a page's refused post says too.</summary>
+    public static string Held(LockoutActivity underWay) =>
+        $"{ChangeLockout.Describe(underWay)}. Nothing can be changed until it has finished.";
+
+    protected override void OnInitialized()
+    {
+        // Listening before looking, so that one starting in between is not missed.
+        Lockout.Changed += OnLockoutChanged;
+        _underWay = Lockout.Active;
+    }
+
+    // Raised on whichever thread took the hold or gave it back, so handed to this circuit.
+    private void OnLockoutChanged() => _ = InvokeAsync(() =>
+    {
+        _underWay = Lockout.Active;
+        StateHasChanged();
+    });
+
+    public void Dispose() => Lockout.Changed -= OnLockoutChanged;
+}

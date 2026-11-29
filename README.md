@@ -374,8 +374,7 @@ service, locked or not.
   when the upgrade changed how it is stored. Going back means stopping the service, putting a
   backup file made before the upgrade in place of the database file, and installing the earlier
   version, which loses the history recorded since; a restore from the Configuration page would
-  upgrade the backup again. The banner over every page says so for as long as it applies. A
-  version that finds its database upgraded by a newer one refuses it and says so, rather than
+  upgrade the backup again. A version that finds its database upgraded by a newer one refuses it and says so, rather than
   failing; 1.14.0 and earlier don't check, and fail at startup.
 - Each attempt's time is stored as milliseconds since 1970 (Unix time), six bytes, rather than as
   text, which roughly halves what the history takes: the same size limit holds about twice as many

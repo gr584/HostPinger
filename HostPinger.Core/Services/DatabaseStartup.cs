@@ -84,10 +84,6 @@ namespace HostPinger.Core.Services
                 // Before the first round, which would otherwise go on not pruning.
                 await sizeLimit.SettleAsync(stoppingToken);
 
-                var dbFactory = services.GetRequiredService<IDbContextFactory<HostPingerDbContext>>();
-                await using var db = await dbFactory.CreateDbContextAsync(stoppingToken);
-                var schemaLevel = await HostPingerDatabase.ReadSchemaLevelOnItsOwnAsync(db, stoppingToken);
-
                 // Ahead of Open, which lets the ping rounds go, so the line comes before anything
                 // they log. Without it nothing says the start is over: the host's own "Application
                 // started" comes before any of this, since the web server does not wait for it.
@@ -107,7 +103,7 @@ namespace HostPinger.Core.Services
                         startSeconds);
                 }
 
-                opening.Open(schemaLevel);
+                opening.Open();
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

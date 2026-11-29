@@ -57,6 +57,47 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// A refused database is only ever replaced with the service stopped, and the page left
+        /// open on the refusal meanwhile gives way to the page once the service is back with one
+        /// it opens, however long it was down: it is loaded again only when the service answers,
+        /// so it is never left on the browser's own error page. Down for longer than the ten
+        /// seconds between its loads, so that one would fall in the gap. Chromium loads its error
+        /// page again by itself, after a while, where Firefox does not, so what is checked is that
+        /// no load failed, rather than only that the page got there.
+        /// </summary>
+        [Test]
+        public async Task ARefusalLeftOpenWhileTheDatabaseIsReplacedGivesWayToThePage()
+        {
+            await using var app = await WebApp.StartAsync(new WebAppStart
+            {
+                PrepareDatabase = path =>
+                {
+                    WebApp.SeedSettings(path);
+                    Execute(path, "PRAGMA user_version = 99;");
+                },
+                ReadyAt = "Refused",
+            });
+            await Page.GotoAsync(app.BaseUrl);
+            await Assertions.Expect(Notice).ToContainTextAsync("upgraded by a newer version of HostPinger");
+            var failedLoads = new List<string>();
+            Page.RequestFailed += (_, request) =>
+            {
+                if (request.ResourceType == "document")
+                {
+                    failedLoads.Add($"{request.Url}: {request.Failure}");
+                }
+            };
+
+            await app.RestartAsync(WebApp.SeedSettings, readyAt: "Healthy", stoppedFor: TimeSpan.FromSeconds(15));
+
+            // Not loaded by the test: the page left open has to get there itself.
+            await Assertions.Expect(HostsHeading).ToBeVisibleAsync(new() { Timeout = (float)Patience.TotalMilliseconds });
+            await Assertions.Expect(Notice).ToHaveCountAsync(0);
+            await Assertions.Expect(LockButton).ToBeVisibleAsync();
+            Assert.That(failedLoads, Is.Empty, "the page was loaded while the service was down");
+        }
+
+        /// <summary>
         /// An upgrade on a disk without the room it needs waits, and the page says how much it needs
         /// and how much the disk has, in place of the page.
         /// </summary>
@@ -82,8 +123,8 @@ namespace HostPinger.UITest
 
         /// <summary>
         /// An upgrade under way shows the time so far and what it has written, with a bar that moves
-        /// without a measure; once it is done, the page reloads itself into the page, with the
-        /// rollback banner over it. Held under way by holding the database's write lock, which the
+        /// without a measure; once it is done, the page reloads itself into the page, with no
+        /// banner over it. Held under way by holding the database's write lock, which the
         /// migration waits behind.
         /// </summary>
         [Test]
@@ -121,7 +162,7 @@ namespace HostPinger.UITest
                 holder = null;
 
                 await Assertions.Expect(HostsHeading).ToBeVisibleAsync(new() { Timeout = (float)Patience.TotalMilliseconds });
-                await Assertions.Expect(Notice).ToContainTextAsync("1.14.0 and earlier cannot read");
+                await Assertions.Expect(Notice).ToHaveCountAsync(0);
                 await Assertions.Expect(LockButton).ToBeVisibleAsync();
             }
             finally
@@ -182,7 +223,7 @@ namespace HostPinger.UITest
             {
                 Assert.That(await HostsHeading.CountAsync(), Is.Zero, "the page was drawn");
                 Assert.That(await LockButton.CountAsync(), Is.Zero, "the lock was drawn");
-                Assert.That(await Page.Locator("meta[http-equiv='refresh']").CountAsync(), Is.EqualTo(1), "nothing reloads it");
+                Assert.That(await Page.Locator("#database-not-open").CountAsync(), Is.EqualTo(1), "nothing reloads it");
             });
         }
 

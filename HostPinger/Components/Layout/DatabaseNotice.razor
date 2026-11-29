@@ -34,14 +34,6 @@
             @Opening.Refusal
         </div>
         break;
-    case DatabaseOpeningStage.Open when Opening.RollbackUnsupported:
-        <div class="alert alert-warning py-2 mt-3 mb-0 database-notice" role="status">
-            This database has been upgraded to a format HostPinger 1.14.0 and earlier cannot read, so going back to
-            an earlier version is not supported. To go back regardless, stop the service and put a backup file made
-            before the upgrade in place of the database file, then install the earlier version; that loses the
-            history recorded since. A restore from this page would upgrade the backup again.
-        </div>
-        break;
 }
 
 @code {

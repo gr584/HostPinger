@@ -129,20 +129,6 @@ namespace HostPinger.Core.Services
         /// </summary>
         internal static long MigrationRoomBytes(long fileBytes) => fileBytes / 2;
 
-        /// <summary>The database's schema level, on a context of its own; see <see cref="SchemaLevel"/>.</summary>
-        internal static async Task<long> ReadSchemaLevelOnItsOwnAsync(HostPingerDbContext db, CancellationToken cancellationToken = default)
-        {
-            await db.Database.OpenConnectionAsync(cancellationToken);
-            try
-            {
-                return await ReadSchemaLevelAsync(db, cancellationToken);
-            }
-            finally
-            {
-                await db.Database.CloseConnectionAsync();
-            }
-        }
-
         /// <summary>
         /// Brings the database up to date, then loads the settings from it, then the host summary.
         /// </summary>

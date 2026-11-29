@@ -47,7 +47,7 @@ namespace HostPinger.Test
 
         /// <summary>
         /// Once the start says the database is open, it is migrated, an earlier run's temp file is
-        /// gone, its schema level is known for the banner, and the log has said the start is over.
+        /// gone, and the log has said the start is over.
         /// </summary>
         [Test]
         public async Task Host_OpensTheDatabaseInTheBackground()
@@ -68,8 +68,6 @@ namespace HostPinger.Test
             {
                 Assert.That(await db.Database.GetPendingMigrationsAsync(), Is.Empty);
                 Assert.That(File.Exists(leftover), Is.False);
-                Assert.That(opening.SchemaLevel, Is.EqualTo(HostPingerDatabase.SchemaLevel));
-                Assert.That(opening.RollbackUnsupported, Is.True);
                 Assert.That(opening.UpgradeStartedUtc, Is.Null, "a new database is created, not upgraded");
                 Assert.That(info, Has.One.StartsWith("The database is open, ").And.EndsWith("The ping rounds start now."));
                 Assert.That(info, Has.None.Contains("upgrad"));

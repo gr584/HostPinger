@@ -143,12 +143,14 @@ namespace HostPinger.UITest
         /// an earlier release left it, with the same data protection keys and address. Ready once
         /// /health says <paramref name="readyAt"/>, the stage the test needs the start to have got to.
         /// A null <paramref name="replaceDatabase"/> keeps the database as it was, as
-        /// <see cref="RestartAsync()"/> does.
+        /// <see cref="RestartAsync()"/> does. Down for <paramref name="stoppedFor"/> in between, as
+        /// long as a package's upgrade or a database put in place by hand would keep it.
         /// </summary>
-        public async Task RestartAsync(Action<string>? replaceDatabase, string readyAt)
+        public async Task RestartAsync(Action<string>? replaceDatabase, string readyAt, TimeSpan stoppedFor = default)
         {
             await StopAsync();
             _process.Dispose();
+            await Task.Delay(stoppedFor);
 
             // So that a launch that fails before it has a process leaves DisposeAsync nothing to stop.
             _process = null!;
