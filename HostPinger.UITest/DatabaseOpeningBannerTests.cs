@@ -172,6 +172,47 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// The banner gives way to the page in a browser without AbortSignal.timeout (Safari before
+        /// 16, Chrome before 103, Firefox before 100) too, as the meta refresh before the script did
+        /// in any browser: the script bounds its question to /health without it, where using it
+        /// threw on every one, and the page stayed on the banner for good.
+        /// </summary>
+        [Test]
+        public async Task TheBannerGivesWayToThePageWithoutAbortSignalTimeout()
+        {
+            SqliteConnection? holder = null;
+            try
+            {
+                await using var app = await WebApp.StartAsync(new WebAppStart
+                {
+                    PrepareDatabase = path =>
+                    {
+                        SeedBeforeTheConversion(path);
+                        holder = HoldWriteLock(path);
+                    },
+                    ReadyAt = "Opening",
+                });
+                await Page.AddInitScriptAsync("delete AbortSignal.timeout;");
+
+                await Page.GotoAsync(app.BaseUrl);
+
+                Assert.That(await Page.EvaluateAsync<string>("typeof AbortSignal.timeout"), Is.EqualTo("undefined"));
+                await Assertions.Expect(Notice).ToContainTextAsync(new Regex("(opening|upgrading) its database"));
+                await AssertNoPageAsync();
+
+                holder!.Dispose();
+                holder = null;
+
+                await Assertions.Expect(HostsHeading).ToBeVisibleAsync(new() { Timeout = (float)Patience.TotalMilliseconds });
+                await Assertions.Expect(Notice).ToHaveCountAsync(0);
+            }
+            finally
+            {
+                holder?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// A page left open while the service restarts into an upgrade shows the banner while it
         /// runs, rather than trying to rejoin until it is done: its circuit went with the process
         /// before it, and none can be had until the database is open. Then the page again, as above.

@@ -40,23 +40,28 @@ async function reloadIfDatabaseIsNotOpen() {
 
 // The stage /health says the start has got to, or null when the service does not answer in time,
 // or the page is already asking. Bounded, so that a request lost with the old process's connection
-// does not hold up the ones after it.
+// does not hold up the ones after it. By a timer of its own rather than AbortSignal.timeout, which
+// Safari before 16, Chrome before 103 and Firefox before 100 lack: there it threw before asking, and
+// with the meta refresh gone a page left on the banner never moved on.
 async function askHealth() {
     if (askingHealth) {
         return null;
     }
 
     askingHealth = true;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 5000);
     try {
         const response = await fetch(new URL("health", document.baseURI), {
             cache: "no-store",
-            signal: AbortSignal.timeout(5000),
+            signal: abort.signal,
         });
         return response.ok ? await response.json() : null;
     } catch {
         // Not answering yet, not in time, or not with the stage: asked again later.
         return null;
     } finally {
+        clearTimeout(timer);
         askingHealth = false;
     }
 }
