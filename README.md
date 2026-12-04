@@ -57,8 +57,10 @@ clicking its last downtime opens that graph on the outage itself.
   a host is doing lead with the worst of what they show — down before up, no reply before a slow
   reply, the most recent outage first. Hosts with nothing in the column being sorted on stay at the
   end whichever way it is read, and hosts that tie fall back to their names. The order is kept in
-  the address rather than in the browser, so it survives opening a host's graph and coming back,
-  and a table sorted to show what is wrong can be sent to someone as a link.
+  the address, so it survives opening a host's graph and coming back, and a table sorted to show
+  what is wrong can be sent to someone as a link. Each browser also remembers the last order it
+  chose, so the Hosts page opened from the menu, or anywhere without an order in its address,
+  comes back sorted the same way.
 - **Add, edit and delete** — a host is a name and an address, either an IP address or a name to
   resolve. Addresses are unique, and a delete asks for confirmation because it takes the host's
   recorded history with it. Offered only while the browser is unlocked, as below.

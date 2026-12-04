@@ -3,6 +3,7 @@
 @using System.ComponentModel.DataAnnotations
 @using HostPinger.Core.Services
 @using HostPinger.Security
+@using Microsoft.AspNetCore.WebUtilities
 @using Microsoft.AspNetCore.Components.Authorization
 @inject HostStore Store
 @inject HostSummaryCache Summaries
@@ -268,14 +269,27 @@
 
     private const string DirectionQuery = "dir";
 
+    /// <summary>
+    /// The cookie the browser remembers its last order in, as the query string that puts the page
+    /// in it. Named again in hosts-order.js, which writes it and reads it.
+    /// </summary>
+    private const string RememberedOrderCookie = "hostpinger-hosts-order";
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    // The request being prerendered, and null once the page is live: the only moment the page can
+    // see the browser's cookies.
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
 
     /// <summary>
     /// The order the address asks for. The order travels in the address because a row opens that
     /// host's graph, so the sort has to survive going there and coming back, and a table sorted to
     /// show what is wrong is worth being able to send someone. A page opened on an address takes
-    /// its order from it; a click on a heading sorts here and rewrites the address to match.
+    /// its order from it; a click on a heading sorts here and rewrites the address to match. The
+    /// browser also remembers the last order clicked, for a page opened with none in its address;
+    /// see <see cref="TakeRememberedOrder"/>.
     /// </summary>
     [SupplyParameterFromQuery(Name = SortQuery)]
     private string? SortColumn { get; set; }
@@ -332,6 +346,11 @@
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
+        if (TakeRememberedOrder())
+        {
+            return;
+        }
+
         Apply(Summaries.Current);
         _isUnlocked = await IsUnlockedAsync();
         if (RendererInfo.IsInteractive)
@@ -345,6 +364,48 @@
 
         _underWay = Lockout.Active;
     }
+
+    /// <summary>
+    /// Sends a full page load of the page with no order in its address — typed, bookmarked, opened
+    /// in a new tab — on to the order this browser last chose. A redirect rather than the cookie
+    /// read in place: the address stays the one place the order is read from, so the live page, the
+    /// back button and a copied link all agree with what is on screen. An address that names an
+    /// order, whoever sent it, is followed and not overridden.
+    /// </summary>
+    /// <remarks>
+    /// Not an enhanced navigation's request, though. Blazor follows a redirect inside that fetch
+    /// and rewrites the address bar without telling the circuit, which goes on reading the bare
+    /// address, so the live page redrew the table in the default order under an address that named
+    /// another. Links to the bare page are given the order before they are followed instead; see
+    /// hosts-order.js. An enhanced request that still arrives bare gets the default order, in the
+    /// address as well as on screen.
+    /// </remarks>
+    /// <returns>Whether the request is being redirected, and the page should do nothing more.</returns>
+    private bool TakeRememberedOrder()
+    {
+        if (HttpContext is not { } context || SortColumn is not null || SortDirection is not null
+            || context.Request.Headers.Accept.ToString().Contains("blazor-enhanced-nav=on", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var query = QueryHelpers.ParseQuery(context.Request.Cookies[RememberedOrderCookie]);
+        var remembered = HostSort.Parse(query.GetValueOrDefault(SortQuery), query.GetValueOrDefault(DirectionQuery));
+        if (remembered == HostSort.Default)
+        {
+            return false;
+        }
+
+        Navigation.NavigateTo(AddressFor(remembered));
+        return true;
+    }
+
+    private string AddressFor(HostSort sort) =>
+        Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            [SortQuery] = sort.QueryColumn,
+            [DirectionQuery] = sort.QueryDirection,
+        });
 
     /// <summary>
     /// Takes the address's order when it is one the page has not taken yet — on opening, and on a
@@ -718,18 +779,17 @@
     /// Sorts the rows on screen there and then, and writes the order into the address without
     /// navigating: a navigation had the server render the whole page again for a re-sort these
     /// rows already allow. The entry is replaced rather than added, so the back button goes on
-    /// pointing at wherever the reader came from instead of at their own last click.
+    /// pointing at wherever the reader came from instead of at their own last click. The browser
+    /// remembers it too, for the next time the page is opened without one.
     /// </summary>
     private async Task SortBy(HostSortColumn column)
     {
         Sort = Sort.ClickedOn(column);
         _rows = Sort.Apply(_rows);
-        var address = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
-        {
-            [SortQuery] = Sort.QueryColumn,
-            [DirectionQuery] = Sort.QueryDirection,
-        });
-        await JS.InvokeVoidAsync("history.replaceState", null, string.Empty, address);
+        var remembered = Sort == HostSort.Default
+            ? string.Empty
+            : $"{SortQuery}={Sort.QueryColumn}&{DirectionQuery}={Sort.QueryDirection}";
+        await JS.InvokeVoidAsync("hostsOrder.keep", AddressFor(Sort), remembered);
     }
 
     private string PauseTitle(bool isEnabled) => _underWay is { } underWay

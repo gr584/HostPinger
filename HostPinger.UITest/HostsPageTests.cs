@@ -108,6 +108,123 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// The menu's Hosts link carries no order, so it is the browser that has to remember one:
+        /// a table sorted, left for the graph and come back to through the menu is the table that
+        /// was left, in the address as well as on screen.
+        /// </summary>
+        /// <remarks>
+        /// Asserted on the live page, not the prerendered one. The navigation is an enhanced one
+        /// into the circuit the graph page was using, and the first way of remembering the order —
+        /// a redirect from the bare address — had the prerender right and the live page, attached a
+        /// beat later, redraw the table in the default order. Asserting before it attached passed.
+        /// </remarks>
+        [Test]
+        public async Task Menu_BringsBackTheOrderLastChosen()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await ClickUntilAsync(Button("Last ping"), Page.Locator("th[aria-sort='descending']"));
+            await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=last-ping&dir=desc$"));
+
+            // The graph page itself, not only its address: Blazor changes the address before it
+            // fetches the page, and a click on Hosts in between cancels the fetch and leaves the
+            // live Hosts page as it was, sorted, without ever having gone.
+            await MenuLink("Graph").ClickAsync();
+            await Assertions.Expect(Page.Locator("h1")).ToHaveTextAsync("Graph");
+            await Assertions.Expect(Names).ToHaveCountAsync(0);
+            await MenuLink("Hosts").ClickAsync();
+            await LiveAsync();
+
+            Assert.Multiple(async () =>
+            {
+                await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=last-ping&dir=desc$"));
+                await Assertions.Expect(Names).ToHaveTextAsync(
+                    [$"{Prefix}bravo", $"{Prefix}charlie", $"{Prefix}alpha"]);
+            });
+        }
+
+        /// <summary>
+        /// The bare address opened afresh — typed, bookmarked, a new tab — comes back in the order
+        /// last chosen too, by way of a redirect, and the address says so.
+        /// </summary>
+        [Test]
+        public async Task BareAddress_OpensInTheOrderLastChosen()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await ClickUntilAsync(Button("Last ping"), Page.Locator("th[aria-sort='descending']"));
+            await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=last-ping&dir=desc$"));
+
+            await GoAsync();
+            await LiveAsync();
+
+            Assert.Multiple(async () =>
+            {
+                await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=last-ping&dir=desc$"));
+                await Assertions.Expect(Names).ToHaveTextAsync(
+                    [$"{Prefix}bravo", $"{Prefix}charlie", $"{Prefix}alpha"]);
+            });
+        }
+
+        /// <summary>
+        /// Sorting back to the default order forgets the one before it, so the bare address is
+        /// the default table again rather than a redirect to an order the reader has moved off.
+        /// </summary>
+        [Test]
+        public async Task Headings_ForgetTheRememberedOrderWhenItIsBackToTheDefault()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await ClickUntilAsync(Button("Name"), Page.Locator("th[aria-sort='descending']"));
+            await ClickUntilAsync(Button("Name"), Page.Locator("th[aria-sort='ascending']"));
+            await Assertions.Expect(Page).ToHaveURLAsync($"{BaseUrl}/");
+
+            await GoAsync();
+            await LiveAsync();
+
+            Assert.Multiple(async () =>
+            {
+                await Assertions.Expect(Page).ToHaveURLAsync($"{BaseUrl}/");
+                await Assertions.Expect(Names).ToHaveTextAsync(
+                    [$"{Prefix}alpha", $"{Prefix}bravo", $"{Prefix}charlie"]);
+            });
+        }
+
+        /// <summary>
+        /// The remembered order stands in only for an address that names none: a link that names
+        /// one, sent by someone else or kept from before, is followed as it is.
+        /// </summary>
+        [Test]
+        public async Task Address_WinsOverTheRememberedOrder()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await ClickUntilAsync(Button("Last ping"), Page.Locator("th[aria-sort='descending']"));
+            await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=last-ping&dir=desc$"));
+
+            await GoAsync("/?sort=name&dir=desc");
+            await LiveAsync();
+
+            Assert.Multiple(async () =>
+            {
+                await Assertions.Expect(Page).ToHaveURLAsync(new Regex(@"\?sort=name&dir=desc$"));
+                await Assertions.Expect(Names).ToHaveTextAsync(
+                    [$"{Prefix}charlie", $"{Prefix}bravo", $"{Prefix}alpha"]);
+            });
+        }
+
+        /// <summary>
+        /// Waits until the page on screen is attached to its circuit, without touching its order:
+        /// the hint's Unlock button only opens the overlay once it is. The tests run locked, so the
+        /// button is there. The page draws itself as it is the moment it attaches, so the rows are
+        /// the live page's by the time the overlay is open.
+        /// </summary>
+        private Task LiveAsync() => ClickUntilAsync(Button("Unlock"), Overlay);
+
+        private ILocator MenuLink(string name) =>
+            Page.Locator("nav").GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true });
+
+        /// <summary>
         /// Writes to the running application's own database, the way ResolverErrorsPageTests does.
         /// The attempts are what give the hosts a round trip to be sorted on; the addresses do not
         /// resolve, so the rounds running alongside this record their failure to look them up and
