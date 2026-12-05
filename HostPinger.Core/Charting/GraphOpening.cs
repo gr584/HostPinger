@@ -96,6 +96,132 @@ namespace HostPinger.Core.Charting
         }
 
         /// <summary>
+        /// The same chart <paramref name="factor"/> times as wide, so a half zooms in and a two zooms
+        /// out. A window is scaled about the one end it has, now, so the newest pings stay on screen
+        /// and it goes on following the clock either way. A period keeps its middle where it was,
+        /// unless scaling it out brings it near enough to now (see <see cref="NearNow"/>); it is
+        /// then slid to end at now and handed back as a window, because the time past now has
+        /// nothing to draw and a chart held still at the present would only fall behind it.
+        /// </summary>
+        /// <remarks>
+        /// The result stays between the widths the chart will draw, and never goes the wrong way:
+        /// zooming in on a range already narrower than the narrowest opening, which a drag across
+        /// the chart can pick out, leaves it as it is rather than widening it, as zooming out on a
+        /// period wider than the widest, which an address can ask for, does rather than narrowing
+        /// it. So an opening that cannot go any further comes back equal to itself, which is how
+        /// the page knows to disable the button that asked.
+        /// </remarks>
+        /// <param name="factor">How many times as wide; above zero.</param>
+        /// <param name="nowUtc">The present, which is where a window ends.</param>
+        public GraphOpening Zoom(double factor, DateTime nowUtc)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(factor);
+
+            var width = RangeWidth;
+            var scaled = Clamp(width * factor);
+            scaled = factor < 1 ? Min(scaled, width) : Max(scaled, width);
+            switch (this)
+            {
+                case Window:
+                    return new Window(scaled);
+
+                case Period period:
+                    // Measured against now and the calendar's ends rather than by working out the
+                    // new ends first, which an address's period at either end of the calendar would
+                    // take past it.
+                    var middle = period.StartUtc + width / 2;
+                    if (NearNow(nowUtc - middle - (scaled - scaled / 2), scaled))
+                    {
+                        return new Window(scaled);
+                    }
+
+                    if (middle - DateTime.MinValue < scaled / 2)
+                    {
+                        return this;
+                    }
+
+                    var start = middle - scaled / 2;
+                    return new Period(start, start + scaled);
+
+                default:
+                    throw new InvalidOperationException($"Unknown opening {this}.");
+            }
+        }
+
+        /// <summary>
+        /// The same width of chart slid along the time axis by <paramref name="shift"/>: back into
+        /// the past for a negative one, on towards now for a positive one. Sliding a window back
+        /// pins it, since what it then shows is a stretch of the past; sliding a period on near
+        /// enough to now (see <see cref="NearNow"/>) picks the clock up again, as a window of its
+        /// width.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Only a slide on towards now is taken as far as now when it stops near it. A slide back
+        /// pins the chart wherever it stops, however close to now that is: a live chart already
+        /// ends at now, so were a short slide back taken the rest of the way, it would land where
+        /// it started, and a small drag into the past would do nothing at all.
+        /// </para>
+        /// <para>
+        /// A window cannot go on past now, and a period cannot go back past the start of the
+        /// calendar; either comes back equal to itself, as <see cref="Zoom"/> does where it cannot
+        /// go any further. The width is kept as it is rather than clamped, so that sliding a narrow
+        /// range dragged out of the chart moves it without also widening it.
+        /// </para>
+        /// </remarks>
+        /// <param name="shift">How far, and which way.</param>
+        /// <param name="nowUtc">The present, which is where a window ends.</param>
+        public GraphOpening Pan(TimeSpan shift, DateTime nowUtc)
+        {
+            var width = RangeWidth;
+            var start = Start(nowUtc);
+            var end = start + width;
+            if (shift < TimeSpan.Zero && start - DateTime.MinValue < -shift)
+            {
+                return this;
+            }
+
+            // Compared before it is added for the same reason as in Zoom: a period from an address
+            // can end close enough to the calendar's end that sliding it on would run off it.
+            var gap = nowUtc - end - shift;
+            var followsTheClock = shift > TimeSpan.Zero ? NearNow(gap, width) : gap <= TimeSpan.Zero;
+            return followsTheClock
+                ? this as Window ?? new Window(width)
+                : new Period(start + shift, end + shift);
+        }
+
+        /// <summary>
+        /// Whether a range <paramref name="width"/> wide that a zoom out or a slide on towards now
+        /// left ending <paramref name="gap"/> before now (or after it, for a negative gap) is near
+        /// enough to the present to follow the clock instead: within a tenth of its width, the
+        /// same for both. Exactly reaching now would not do, because the clock moves on while the
+        /// reader looks at the chart: a drag back and a drag on by the same distance a minute
+        /// later, or a zoom out from a range just behind the present, would leave the chart pinned
+        /// that far behind it, with no way to close the gap but Resume live or a drag past the
+        /// edge. A tenth covers that and still leaves a range ending a little further back, which
+        /// the reader can see they stopped short of now, pinned where they put it.
+        /// </summary>
+        private static bool NearNow(TimeSpan gap, TimeSpan width) => gap <= width / 10;
+
+        private TimeSpan RangeWidth => this switch
+        {
+            Period period => period.EndUtc - period.StartUtc,
+            Window window => window.Width,
+            _ => throw new InvalidOperationException($"Unknown opening {this}."),
+        };
+
+        private DateTime Start(DateTime nowUtc) => this switch
+        {
+            Period period => period.StartUtc,
+            Window window => nowUtc - window.Width,
+            _ => throw new InvalidOperationException($"Unknown opening {this}."),
+        };
+
+        private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
+
+        private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
+
+        /// <summary>
         /// Reads an opening back out of an address, preferring a period where one is spelled out.
         /// Total on purpose, like <see cref="Data.HostSort.Parse"/> — a hand-typed or truncated
         /// query string leaves the reader looking at a chart rather than at an error page — so

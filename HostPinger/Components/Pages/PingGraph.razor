@@ -46,11 +46,26 @@ else
 
                 <LineChart Series="_series" RangeStartUtc="_rangeStart" RangeEndUtc="_rangeEnd" UpdateInterval="UpdateInterval"
                            BucketDuration="_bucketDuration" PlotDeviceWidthChanged="OnPlotDeviceWidthChanged"
-                           RangeSelected="OnRangeSelectedAsync" />
+                           DragMode="_dragMode" RangeSelected="OnRangeSelectedAsync" RangeMoved="OnRangeMovedAsync" />
             }
         </div>
 
         <div class="graph-settings">
+            <div class="drag-tools">
+                <div class="btn-group" role="group" aria-label="What dragging across the chart does">
+                    @foreach (var (mode, label, title) in DragModes)
+                    {
+                        <button type="button" class="btn btn-sm @(_dragMode == mode ? "btn-primary" : "btn-outline-secondary")"
+                                aria-pressed="@(_dragMode == mode ? "true" : "false")" title="@title"
+                                @onclick="() => _dragMode = mode">@label</button>
+                    }
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Show twice as much time"
+                        disabled="@(ZoomedOut(DateTime.UtcNow) == Showing)" @onclick="ZoomOutAsync">
+                    Zoom out
+                </button>
+            </div>
+
             <div class="btn-group" role="group" aria-label="Time window">
                 @foreach (var window in Windows)
                 {
@@ -115,6 +130,17 @@ else
         ("6 h", TimeSpan.FromHours(6)),
         ("24 h", TimeSpan.FromHours(24)),
         ("7 d", TimeSpan.FromDays(7)),
+    ];
+
+    /// <summary>
+    /// The two things a drag across the chart can do, chosen with the buttons above the time
+    /// windows: pick out a range to zoom into, or take hold of the chart and slide it through time.
+    /// Zoom, the first, is what a drag did before there was a choice.
+    /// </summary>
+    private static readonly (ChartDragMode Mode, string Label, string Title)[] DragModes =
+    [
+        (ChartDragMode.Zoom, "Zoom", "Drag across the chart to zoom into the range you pick out"),
+        (ChartDragMode.Move, "Move", "Drag the chart to move it through time"),
     ];
 
     // Each series is bucketed into one bucket per device pixel of plot width: any denser and points
@@ -229,6 +255,13 @@ else
     private GraphOpening? _appliedQueryOpening;
 
     private bool IsPaused => _pinnedRange is not null;
+
+    private ChartDragMode _dragMode = ChartDragMode.Zoom;
+
+    /// <summary>What the chart is showing, in the form zooming out and moving work on.</summary>
+    private GraphOpening Showing => _pinnedRange is (DateTime start, DateTime end, _)
+        ? new GraphOpening.Period(start, end)
+        : new GraphOpening.Window(_window);
 
     /// <summary>
     /// How often the pinger records, which is what the chart measures a hole in the line against.
@@ -699,6 +732,50 @@ else
                 selection.StartUtc,
                 selection.EndUtc,
                 _pinnedRange?.ResumeWindow ?? _window);
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// The chart twice as wide as it is; see <see cref="GraphOpening.Zoom"/> for where it lands, and
+    /// when that sets it following the clock. Equal to <see cref="Showing"/> at the widest the chart
+    /// draws, which is what disables the button.
+    /// </summary>
+    private GraphOpening ZoomedOut(DateTime nowUtc) => Showing.Zoom(2, nowUtc);
+
+    /// <summary>Zooms out, leaving the drag mode as it is.</summary>
+    private Task ZoomOutAsync() => ShowAsync(ZoomedOut(DateTime.UtcNow));
+
+    /// <summary>
+    /// Applies a move dragged across the chart; see <see cref="GraphOpening.Pan"/> for when that
+    /// pins a live chart or sets a pinned one following the clock again.
+    /// </summary>
+    private Task OnRangeMovedAsync(TimeSpan shift) => ShowAsync(Showing.Pan(shift, DateTime.UtcNow));
+
+    /// <summary>
+    /// Puts the chart on another opening, worked out against the clock as it is at the click or
+    /// the release rather than as it was when the page was drawn. A period pins the chart the way
+    /// a drag-to-zoom does, carrying the window to resume to across any number of moves and zooms;
+    /// a window sets the chart following the clock at that width.
+    /// </summary>
+    private async Task ShowAsync(GraphOpening next)
+    {
+        if (next == Showing)
+        {
+            return;
+        }
+
+        switch (next)
+        {
+            case GraphOpening.Period period:
+                _pinnedRange = (period.StartUtc, period.EndUtc, _pinnedRange?.ResumeWindow ?? _window);
+                break;
+
+            case GraphOpening.Window window:
+                _window = window.Width;
+                _pinnedRange = null;
+                break;
         }
 
         await LoadAsync();

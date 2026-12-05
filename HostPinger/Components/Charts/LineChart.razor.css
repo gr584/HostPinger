@@ -90,6 +90,15 @@
     -webkit-user-select: none;
 }
 
+/* In move mode the plot is something to take hold of rather than to pick from. */
+.chart-wrap svg.mode-move {
+    cursor: grab;
+}
+
+.chart-wrap svg.mode-move.dragging {
+    cursor: grabbing;
+}
+
 /* The band dragged out over the series. A wash of the chart's own ink rather than a colour of its
    own, so that it cannot be mistaken for one of the plotted hosts. */
 .selection {

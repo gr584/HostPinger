@@ -11,7 +11,7 @@
         else
         {
             <svg @ref="_svgRef" width="@F(_effectiveWidth)" height="@F(_effectiveHeight)" viewBox="0 0 @F(_effectiveWidth) @F(_effectiveHeight)" role="img"
-                 aria-label="Ping round-trip time over time"
+                 aria-label="Ping round-trip time over time" class="@SvgClass"
                  @onpointerdown="OnPointerDownAsync" @onpointermove="OnPointerMove"
                  @onpointerup="OnPointerUpAsync" @onpointercancel="CancelDrag"
                  @onmouseleave="ClearHover">
@@ -21,14 +21,30 @@
                     <line x1="@F(PlotLeft)" y1="@F(y)" x2="@F(PlotLeft + _plotWidth)" y2="@F(y)" class="grid" />
                     @SvgText(PlotLeft - 8, y, "end", true, "tick-label", 11, YLabel(tick))
                 }
+                <line x1="@F(PlotLeft)" y1="@F(PlotTop + _plotHeight)" x2="@F(PlotLeft + _plotWidth)" y2="@F(PlotTop + _plotHeight)" class="axis" />
+
+                @*
+                    What a move drag slides: the time axis and the lines on it. Clipped to the plot
+                    only while it is being slid, so that at rest a tick label at either end of the
+                    axis is drawn whole, as it always was.
+                *@
+                @{ var offset = PlotOffset; }
+                @if (offset != 0)
+                {
+                    <defs>
+                        <clipPath id="@_clipId">
+                            <rect x="@F(PlotLeft)" y="0" width="@F(_plotWidth)" height="@F(_effectiveHeight)" />
+                        </clipPath>
+                    </defs>
+                }
+                <g clip-path="@(offset != 0 ? $"url(#{_clipId})" : null)">
+                <g transform="@(offset != 0 ? $"translate({F(offset)},0)" : null)">
                 @foreach (var tick in _xTicks)
                 {
                     var x = XToPixel(tick);
                     <line x1="@F(x)" y1="@F(PlotTop + _plotHeight)" x2="@F(x)" y2="@F(PlotTop + _plotHeight + 4)" class="axis" />
                     @SvgText(x, PlotTop + _plotHeight + 17, "middle", false, "tick-label", 11, TimeLabel(tick))
                 }
-                <line x1="@F(PlotLeft)" y1="@F(PlotTop + _plotHeight)" x2="@F(PlotLeft + _plotWidth)" y2="@F(PlotTop + _plotHeight)" class="axis" />
-
                 @foreach (var item in _rendered)
                 {
                     @foreach (var segment in item.Geometry.Segments)
@@ -52,6 +68,11 @@
                     {
                         <path d="@DownMarkerPath(marker, item.Lane)" style="stroke:@item.Series.Color" stroke-width="1.5" fill="none" />
                     }
+                }
+                </g>
+                </g>
+                @foreach (var item in _rendered)
+                {
                     @if (_directLabels.TryGetValue(item.Series.Label, out var label))
                     {
                         <circle cx="@F(label.CircleX)" cy="@F(label.Y)" r="4" style="fill:@item.Series.Color" />
@@ -124,6 +145,12 @@
     /// <summary>How close to the right-hand edge a drag has to end to count as ending at "now".</summary>
     private const double EndEdgeTolerancePx = 6;
 
+    /// <summary>
+    /// A move drag has to cover this much before it moves anything. Less than a selection needs,
+    /// since a short move is as useful as a long one and a short selection is not.
+    /// </summary>
+    private const double MinimumMovePx = 3;
+
     [Parameter, EditorRequired] public IReadOnlyList<ChartSeriesData> Series { get; set; } = [];
     [Parameter] public DateTime RangeStartUtc { get; set; }
     [Parameter] public DateTime RangeEndUtc { get; set; }
@@ -159,6 +186,16 @@
     /// </summary>
     [Parameter] public EventCallback<ChartSelection> RangeSelected { get; set; }
 
+    /// <summary>What a drag across the plot does: pick a range out of it, or slide it along.</summary>
+    [Parameter] public ChartDragMode DragMode { get; set; }
+
+    /// <summary>
+    /// Raised when a drag in <see cref="ChartDragMode.Move"/> has slid the plot, with how far the
+    /// range should move: negative for earlier. As with <see cref="RangeSelected"/>, what that
+    /// means for a range following the clock belongs to the caller.
+    /// </summary>
+    [Parameter] public EventCallback<TimeSpan> RangeMoved { get; set; }
+
     private ElementReference _cardRef;
     private ElementReference _plotRef;
     private ElementReference _svgRef;
@@ -185,6 +222,15 @@
     private double? _dragStartX;
     private double? _dragCurrentX;
 
+    // Where a finished move drag left the plot, held on screen until the range it asked for
+    // arrives: the read takes a moment, and dropping the offset at the release would snap the old
+    // picture back to where it started for that long before jumping to the new one. Let go of once
+    // the range on screen is a different one, or once the caller has finished with the move,
+    // whichever comes first — a move that changed nothing never brings a new range.
+    private double? _heldOffsetPx;
+    private (DateTime StartUtc, DateTime EndUtc) _heldForRange;
+    private readonly string _clipId = $"plot-clip-{Guid.NewGuid():N}";
+
     private sealed record RenderedSeries(ChartSeriesData Series, ChartSeriesGeometry Geometry, int Lane);
     private sealed record DirectLabel(double CircleX, double TextX, double Y);
     private sealed record HoverRow(string Label, string Color, string Value);
@@ -201,6 +247,11 @@
         if (_effectiveHeight <= 0)
         {
             _effectiveHeight = Height;
+        }
+
+        if (_heldOffsetPx is not null && (RangeStartUtc, RangeEndUtc) != _heldForRange)
+        {
+            _heldOffsetPx = null;
         }
 
         Recompute();
@@ -317,12 +368,26 @@
         Recompute();
     }
 
+    /// <summary>
+    /// How far the plot is slid sideways, in pixels: by a move drag under way, or by one finished
+    /// and waiting on its range.
+    /// </summary>
+    private double PlotOffset =>
+        DragMode == ChartDragMode.Move && _dragStartX is double startX && _dragCurrentX is double currentX
+            ? currentX - startX
+            : _heldOffsetPx ?? 0;
+
+    private string SvgClass =>
+        DragMode == ChartDragMode.Move
+            ? _dragStartX is null ? "mode-move" : "mode-move dragging"
+            : "mode-zoom";
+
     /// <summary>The band being dragged out, in chart pixels, or null when nothing is being dragged.</summary>
     private (double Left, double Width)? SelectionBand
     {
         get
         {
-            if (_dragStartX is not double startX || _dragCurrentX is not double currentX)
+            if (DragMode != ChartDragMode.Zoom || _dragStartX is not double startX || _dragCurrentX is not double currentX)
             {
                 return null;
             }
@@ -346,10 +411,10 @@
         }
     }
 
-    // Dragging across the plot picks a range of time out of it. These are pointer events rather
-    // than mouse events so that the pointer can be captured for the duration of the drag: a
-    // selection that runs off the side of the plot, or out of the window altogether, still ends
-    // where the button comes up instead of leaving a band stranded on screen.
+    // Dragging across the plot picks a range of time out of it, or slides it along, as DragMode
+    // says. These are pointer events rather than mouse events so that the pointer can be captured
+    // for the duration of the drag: a drag that runs off the side of the plot, or out of the window
+    // altogether, still ends where the button comes up instead of leaving a band stranded on screen.
     private async Task OnPointerDownAsync(PointerEventArgs e)
     {
         // Primary button only, and never touch: on a touch screen this same gesture scrolls the
@@ -367,6 +432,7 @@
 
         _dragStartX = x;
         _dragCurrentX = x;
+        _heldOffsetPx = null;
         ClearHover();
 
         if (_module is null)
@@ -405,13 +471,23 @@
             return;
         }
 
-        _dragCurrentX = Math.Clamp(e.OffsetX, PlotLeft, PlotLeft + _plotWidth);
+        // A selection stops at the plot's edges, which is as far as there is anything to pick; a
+        // move goes as far as the pointer does.
+        _dragCurrentX = DragMode == ChartDragMode.Move
+            ? e.OffsetX
+            : Math.Clamp(e.OffsetX, PlotLeft, PlotLeft + _plotWidth);
     }
 
     private async Task OnPointerUpAsync(PointerEventArgs e)
     {
         if (_dragStartX is not double startX)
         {
+            return;
+        }
+
+        if (DragMode == ChartDragMode.Move)
+        {
+            await EndMoveAsync(startX, e.OffsetX);
             return;
         }
 
@@ -432,6 +508,27 @@
         if (selection is not null)
         {
             await RangeSelected.InvokeAsync(selection);
+        }
+    }
+
+    private async Task EndMoveAsync(double startX, double endX)
+    {
+        CancelDrag();
+        var shift = ChartMath.ShiftFromPixels(startX, endX, _plotWidth, RangeStartUtc, RangeEndUtc, MinimumMovePx);
+        if (shift is not TimeSpan moved)
+        {
+            return;
+        }
+
+        _heldOffsetPx = endX - startX;
+        _heldForRange = (RangeStartUtc, RangeEndUtc);
+        try
+        {
+            await RangeMoved.InvokeAsync(moved);
+        }
+        finally
+        {
+            _heldOffsetPx = null;
         }
     }
 

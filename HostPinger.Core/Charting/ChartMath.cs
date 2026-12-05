@@ -196,6 +196,37 @@ namespace HostPinger.Core.Charting
         }
 
         /// <summary>
+        /// How far a drag in <see cref="ChartDragMode.Move"/> slides the range: the time the drag
+        /// covered, the other way round, since what was under the pointer stays under it. Dragging
+        /// right brings earlier time into view, so it comes back negative.
+        /// </summary>
+        /// <param name="fromX">Where the drag began, in pixels from the plot's left edge.</param>
+        /// <param name="toX">Where it ended. Not clamped to the plot: a drag that runs off it has
+        /// still moved the plot as far as the pointer went.</param>
+        /// <param name="plotWidth">The plot's width in pixels.</param>
+        /// <param name="rangeStartUtc">The start of the range on screen.</param>
+        /// <param name="rangeEndUtc">Its end.</param>
+        /// <param name="minimumPx">
+        /// Below this the drag is a click that wobbled and moves nothing, which comes back null.
+        /// </param>
+        public static TimeSpan? ShiftFromPixels(
+            double fromX,
+            double toX,
+            double plotWidth,
+            DateTime rangeStartUtc,
+            DateTime rangeEndUtc,
+            double minimumPx)
+        {
+            if (plotWidth <= 0 || rangeEndUtc <= rangeStartUtc || Math.Abs(toX - fromX) < minimumPx)
+            {
+                return null;
+            }
+
+            var rangeTicks = (rangeEndUtc - rangeStartUtc).Ticks;
+            return TimeSpan.FromTicks((long)((fromX - toX) / plotWidth * rangeTicks));
+        }
+
+        /// <summary>
         /// The width of one <see cref="Downsample"/> bucket over the given range. A range that ends
         /// where it starts, or before, and a chart with no room for a point are the caller's
         /// mistakes rather than an empty chart, and said to be here, where every way of reading a

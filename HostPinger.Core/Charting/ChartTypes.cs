@@ -18,6 +18,19 @@ namespace HostPinger.Core.Charting
     /// </param>
     public sealed record ChartSelection(DateTime StartUtc, DateTime EndUtc, bool ReachesRangeEnd);
 
+    /// <summary>What a drag across the plot does.</summary>
+    public enum ChartDragMode
+    {
+        /// <summary>Picks a range out of the plot to zoom into; see <see cref="ChartSelection"/>.</summary>
+        Zoom,
+
+        /// <summary>
+        /// Takes hold of the plot and slides it along the time axis, the way a map is dragged: what
+        /// is under the pointer stays under it, so dragging right brings earlier time into view.
+        /// </summary>
+        Move,
+    }
+
     /// <summary>
     /// A series mapped to pixel space: polyline segments (split where the host was down) and
     /// markers along the baseline for failed pings.

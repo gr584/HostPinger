@@ -1,0 +1,217 @@
+using System.Text.RegularExpressions;
+using HostPinger.Core.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
+
+namespace HostPinger.UITest
+{
+    /// <summary>
+    /// The controls above the graph's time windows: Zoom and Move, which say what a drag across
+    /// the chart does, and Zoom out. Where a move or a zoom lands is GraphOpeningTests' business;
+    /// what only a browser can settle is that a drag reaches the page as the mode says, that the
+    /// page takes it from what is on screen, and that it pins the chart or sets it following the
+    /// clock as GraphOpening says.
+    /// </summary>
+    [Parallelizable(ParallelScope.Self)]
+    public class GraphDragModeTests : BrowserTest
+    {
+        private const string HostName = "range-steps";
+
+        /// <summary>The chart's left margin and, with one host, its right; see LineChart.</summary>
+        private const float PlotLeft = 56;
+
+        private const float PlotRightPad = 20;
+
+        private ILocator Badge => Page.Locator(".range-bar .badge");
+
+        private ILocator State => Page.Locator(".range-state");
+
+        private ILocator Duration => Page.Locator(".range-duration");
+
+        private ILocator Times => Page.Locator(".range-times");
+
+        /// <summary>
+        /// Zoom out doubles a live chart and leaves it live, and leaves the drag mode alone: a
+        /// reader who chose Move is still moving afterwards.
+        /// </summary>
+        [Test]
+        public async Task ZoomOut_DoublesTheWindowAndKeepsTheDragMode()
+        {
+            var hostId = await SeedAsync();
+            await GoLiveAsync($"/graph/{hostId}?window=3600");
+
+            await Button("Move").ClickAsync();
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+
+            await Button("Zoom out").ClickAsync();
+
+            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(Button("Zoom")).ToHaveAttributeAsync("aria-pressed", "false");
+        }
+
+        /// <summary>
+        /// Zooming out on a period that ends near now would leave a chart pinned just behind the
+        /// present, so it follows the clock instead, at the doubled width.
+        /// </summary>
+        [Test]
+        public async Task ZoomOut_FollowsTheClockFromAPeriodNearNow()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddMinutes(-20);
+            await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-1), end)}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+
+            await Button("Zoom out").ClickAsync();
+
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
+        }
+
+        /// <summary>
+        /// In Move a drag slides the chart: dragging right by half the plot brings half a width of
+        /// earlier time into view and leaves the chart pinned, at the width it had. The ends are
+        /// matched to the minute, a drag being only as exact as the pixel it lands on, and are set
+        /// on the half minute so that a few seconds either way cannot carry one across a minute.
+        /// </summary>
+        [Test]
+        public async Task Move_DraggingRightShowsEarlierTime()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
+            end = end.AddSeconds(30 - end.Second);
+            var start = end.AddHours(-1);
+            await GoLiveAsync($"/graph/{hostId}?{Query(start, end)}");
+            await Button("Move").ClickAsync();
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+
+            await DragAcrossPlotAsync(0.25f, 0.75f);
+
+            await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(-30), end.AddMinutes(-30)));
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+            await Assertions.Expect(Duration).ToHaveTextAsync("1h");
+        }
+
+        /// <summary>
+        /// A live chart dragged right is pinned in the past; dragged left until its right-hand edge
+        /// passes now, it follows the clock again at the same width.
+        /// </summary>
+        [Test]
+        public async Task Move_PinsALiveChartAndDraggingPastNowFollowsTheClockAgain()
+        {
+            var hostId = await SeedAsync();
+            await GoLiveAsync($"/graph/{hostId}?window=3600");
+            await Button("Move").ClickAsync();
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+
+            await DragAcrossPlotAsync(0.25f, 0.5f);
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+            await Assertions.Expect(Duration).ToHaveTextAsync("1h");
+
+            await DragAcrossPlotAsync(0.9f, 0.1f);
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(State).ToHaveTextAsync("Last 1 h");
+        }
+
+        /// <summary>
+        /// Zoom is the mode the page opens in, and a drag in it still picks out a range to zoom
+        /// into rather than moving the chart.
+        /// </summary>
+        [Test]
+        public async Task Zoom_IsWhereThePageStartsAndADragPicksARange()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
+            await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-1), end)}");
+            await Assertions.Expect(Button("Zoom")).ToHaveAttributeAsync("aria-pressed", "true");
+
+            await DragAcrossPlotAsync(0.25f, 0.75f);
+
+            await Assertions.Expect(Duration).ToHaveTextAsync(new Regex(@"^(29m 5\ds|30m|30m [0-4]s)$"));
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+        }
+
+        /// <summary>
+        /// Opens the page and waits until the live page answers, by opening and closing the host
+        /// picker, which only the live page does. The controls cannot be retried the way
+        /// <see cref="BrowserTest.ClickUntilAsync"/> retries a click, since a zoom or a move
+        /// compounds.
+        /// </summary>
+        private async Task GoLiveAsync(string path)
+        {
+            await GoAsync(path);
+            await ClickUntilAsync(Page.Locator(".host-picker > .dropdown-toggle"), Page.Locator(".picker-panel"));
+            await Page.Locator(".picker-panel input[type=search]").PressAsync("Escape");
+            await Assertions.Expect(Page.Locator(".picker-panel")).ToBeHiddenAsync();
+        }
+
+        /// <summary>
+        /// Drags across the plot between two points given as shares of its width, half way down it,
+        /// in steps so that the page sees the pointer move as a person's would.
+        /// </summary>
+        private async Task DragAcrossPlotAsync(float fromShare, float toShare)
+        {
+            var svg = Page.Locator(".chart-wrap svg");
+            await Assertions.Expect(svg).ToBeVisibleAsync();
+            var box = (await svg.BoundingBoxAsync())!;
+            var plotWidth = box.Width - PlotLeft - PlotRightPad;
+            var y = box.Y + box.Height / 2;
+
+            await Page.Mouse.MoveAsync(box.X + PlotLeft + plotWidth * fromShare, y);
+            await Page.Mouse.DownAsync();
+            await Page.Mouse.MoveAsync(box.X + PlotLeft + plotWidth * toShare, y, new MouseMoveOptions { Steps = 10 });
+            await Page.Mouse.UpAsync();
+        }
+
+        private static DateTime WholeSeconds(DateTime utc) =>
+            new(utc.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+
+        private static string Query(DateTime startUtc, DateTime endUtc) =>
+            $"from={startUtc:yyyy-MM-dd'T'HH:mm:ss'Z'}&to={endUtc:yyyy-MM-dd'T'HH:mm:ss'Z'}";
+
+        /// <summary>
+        /// The range as the page writes it, from the same machine's zone and culture, with the
+        /// seconds left open.
+        /// </summary>
+        private static Regex TimesToTheMinute(DateTime startUtc, DateTime endUtc)
+        {
+            var start = startUtc.ToLocalTime();
+            var end = endUtc.ToLocalTime();
+            var endFormat = start.Date == end.Date ? "HH:mm" : "d MMM HH:mm";
+            return new Regex($"^{Regex.Escape(start.ToString("d MMM HH:mm"))}:\\d\\d → {Regex.Escape(end.ToString(endFormat))}:\\d\\d$");
+        }
+
+        /// <summary>
+        /// The fixture's host, with a ping every five minutes over the last three days: the chart
+        /// draws its plot, and so has something to drag, only once there is data in the range.
+        /// </summary>
+        private static async Task<int> SeedAsync()
+        {
+            var options = new DbContextOptionsBuilder<HostPingerDbContext>()
+                .UseSqlite($"Data Source={UiTestRun.DatabasePath}")
+                .Options;
+
+            var address = $"{HostName}.example";
+            await using var db = new HostPingerDbContext(options);
+            var host = await db.Hosts.FirstOrDefaultAsync(h => h.Address == address);
+            if (host is not null)
+            {
+                return host.Id;
+            }
+
+            var now = DateTime.UtcNow;
+            host = new MonitoredHost { Name = HostName, Address = address, CreatedUtc = now.AddDays(-3) };
+            db.Hosts.Add(host);
+            await UiTestRun.SaveAsync(db);
+
+            for (var at = now.AddDays(-3); at <= now; at = at.AddMinutes(5))
+            {
+                db.PingAttempts.Add(new PingAttempt { HostId = host.Id, TimestampUtc = at, RoundtripMs = 10 });
+            }
+
+            await UiTestRun.SaveAsync(db);
+            return host.Id;
+        }
+    }
+}

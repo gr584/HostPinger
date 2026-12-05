@@ -445,6 +445,57 @@ namespace HostPinger.Test
             });
         }
 
+        /// <summary>
+        /// What is under the pointer stays under it, so a drag to the right brings earlier time
+        /// into view and a drag to the left later time, each by the time the drag covered.
+        /// </summary>
+        [Test]
+        public void ShiftFromPixels_MovesTheRangeAgainstTheDrag()
+        {
+            var end = Start.AddMinutes(60);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ChartMath.ShiftFromPixels(50, 75, 100, Start, end, 3), Is.EqualTo(TimeSpan.FromMinutes(-15)));
+                Assert.That(ChartMath.ShiftFromPixels(75, 50, 100, Start, end, 3), Is.EqualTo(TimeSpan.FromMinutes(15)));
+            });
+        }
+
+        /// <summary>
+        /// A drag that runs off the plot has still moved it as far as the pointer went, unlike a
+        /// selection, which can only pick out what is on screen.
+        /// </summary>
+        [Test]
+        public void ShiftFromPixels_DoesNotStopAtThePlotsEdges()
+        {
+            Assert.That(
+                ChartMath.ShiftFromPixels(50, 250, 100, Start, Start.AddMinutes(60), 3),
+                Is.EqualTo(TimeSpan.FromMinutes(-120)));
+        }
+
+        [Test]
+        public void ShiftFromPixels_IgnoresADragTooShortToBeOne()
+        {
+            var end = Start.AddMinutes(60);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ChartMath.ShiftFromPixels(50, 50, 100, Start, end, 3), Is.Null, "a click moves nothing");
+                Assert.That(ChartMath.ShiftFromPixels(50, 52, 100, Start, end, 3), Is.Null);
+                Assert.That(ChartMath.ShiftFromPixels(50, 53, 100, Start, end, 3), Is.Not.Null);
+            });
+        }
+
+        [Test]
+        public void ShiftFromPixels_RefusesADegenerateRangeOrPlot()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(ChartMath.ShiftFromPixels(10, 50, 0, Start, Start.AddMinutes(60), 3), Is.Null);
+                Assert.That(ChartMath.ShiftFromPixels(10, 50, 100, Start, Start, 3), Is.Null);
+            });
+        }
+
         [Test]
         public void SelectionFromPixels_RefusesADegenerateRangeOrPlot()
         {
