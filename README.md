@@ -83,12 +83,14 @@ and resizes with the window.
   what it means: run it into the right-hand edge of a live chart and it picks a narrower window
   that still ends at *now*, so the chart goes on following the clock; stop short of the edge, or
   zoom in further on a period already picked out, and it is a fixed period out of the past.
-- **Live and paused** — a bar above the chart gives the exact range on screen and says which of
-  those two it is. A fixed period reads as <span class="badge text-bg-warning">**Paused**</span>,
-  and the five-second refresh stops for as long as one is on screen, so it stays where it was put
-  rather than being dragged back to the present. **Resume live** puts back the window that was on
-  screen before the zoom and starts it following again, however many times it was zoomed in the
-  meantime; picking any of the time windows follows the clock over that window instead.
+- **Live and paused** — a bar above the chart gives the exact range on screen, and the top of the
+  controls beside it says which of those two it is. A fixed period reads as
+  <span class="badge text-bg-warning">**Paused**</span>, and the five-second refresh stops for as
+  long as one is on screen, so it stays where it was put rather than being dragged back to the
+  present. **Resume live**, beside it and greyed out while the chart is live, puts back the window
+  that was on screen before the zoom and starts it following again, however many times it was
+  zoomed in the meantime; picking any of the time windows follows the clock over that window
+  instead.
 - **Host picker** — every host by name, searchable by name or address. Where the search leaves a
   single match, Enter selects it and closes the picker.
 - **Shareable selection** — the hosts on the chart are part of the URL, so a particular comparison

@@ -30,17 +30,11 @@ else
             else
             {
                 <div class="range-bar">
-                    <span class="badge @(IsPaused ? "text-bg-warning" : "bg-body-secondary text-body-secondary")">
-                        @(IsPaused ? "Paused" : "Live")
-                    </span>
                     <span class="range-state">@RangeStateText</span>
                     <span class="range-times">@RangeTimesText</span>
                     @if (IsPaused)
                     {
                         <span class="range-duration">@Downtime.FormatDuration(_rangeEnd - _rangeStart)</span>
-                        <button type="button" class="btn btn-sm btn-outline-secondary range-resume" @onclick="ResumeLiveAsync">
-                            Resume live
-                        </button>
                     }
                 </div>
 
@@ -51,7 +45,14 @@ else
         </div>
 
         <div class="graph-settings">
-            <div class="drag-tools">
+            <div class="view-tools">
+                <span class="btn btn-sm live-state @(IsPaused ? "btn-warning" : "bg-body-secondary text-body-secondary")">
+                    @(IsPaused ? "Paused" : "Live")
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" title="Follow the clock again"
+                        disabled="@(!IsPaused)" @onclick="ResumeLiveAsync">
+                    Resume live
+                </button>
                 <div class="btn-group" role="group" aria-label="What dragging across the chart does">
                     @foreach (var (mode, label, title) in DragModes)
                     {

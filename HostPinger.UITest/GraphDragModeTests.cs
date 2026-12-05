@@ -22,7 +22,7 @@ namespace HostPinger.UITest
 
         private const float PlotRightPad = 20;
 
-        private ILocator Badge => Page.Locator(".range-bar .badge");
+        private ILocator Badge => Page.Locator(".live-state");
 
         private ILocator State => Page.Locator(".range-state");
 

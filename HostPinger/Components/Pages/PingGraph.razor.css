@@ -11,10 +11,10 @@
 }
 
 /*
- * Sits above the chart and says what is on screen: the range in absolute local time, and whether
- * it is still following the clock. The height is fixed so that the Resume button coming and going
- * cannot shift the chart below it — the chart's own script has already resolved that card's height
- * against the bottom of the viewport, and it does not recompute for a reflow above it.
+ * Sits above the chart and says what is on screen: the range in absolute local time. The height is
+ * fixed so that the duration coming and going cannot shift the chart below it — the chart's own
+ * script has already resolved that card's height against the bottom of the viewport, and it does
+ * not recompute for a reflow above it.
  */
 .range-bar {
     display: flex;
@@ -36,10 +36,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.range-resume {
-    margin-left: auto;
-}
-
 .graph-settings {
     display: flex;
     flex-direction: column;
@@ -48,11 +44,22 @@
     flex: 0 0 auto;
 }
 
-/* What a drag on the chart does, and Zoom out beside it, above the time windows. */
-.drag-tools {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
+/*
+ * Two rows above the time windows: whether the chart is following the clock, with Resume live
+ * beside it, and what a drag on the chart does, with Zoom out beside it. A grid, so that each
+ * column's two are the same width, and the gap between the columns is the column's 12px gap
+ * between rows.
+ */
+.view-tools {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: center;
+}
+
+/* Shaped like the buttons around it, but only says; nothing happens on a hover or a press. */
+.live-state {
+    pointer-events: none;
 }
 
 /* The time-window button group sizes to its content and drives the column width;
