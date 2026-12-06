@@ -305,7 +305,12 @@ namespace HostPinger.Core.Data
         /// </summary>
         public TimeSpan DurationAt(DateTime nowUtc) => (EndedUtc ?? nowUtc) - StartedUtc;
 
-        /// <summary>Renders a duration as its two largest non-zero units, e.g. "45s", "3m 20s", "2h 5m", "4d 6h".</summary>
+        /// <summary>
+        /// Renders a duration as its two largest non-zero units, e.g. "45 s", "3 m 20 s", "2 h 5 m",
+        /// "4 d 6 h". A number is kept apart from its unit as everywhere else in the app, "1 h" on
+        /// the graph's buttons and "12 ms" on a ping, by a non-breaking space, so that a narrow
+        /// cell can wrap between the pairs but never leave a unit on a line of its own.
+        /// </summary>
         public static string FormatDuration(TimeSpan duration)
         {
             var whole = duration > TimeSpan.Zero
@@ -314,14 +319,20 @@ namespace HostPinger.Core.Data
 
             return whole switch
             {
-                { TotalMinutes: < 1 } => $"{whole.Seconds}s",
+                { TotalMinutes: < 1 } => Unit(whole.Seconds, "s"),
                 { TotalHours: < 1 } => Pair(whole.Minutes, "m", whole.Seconds, "s"),
                 { TotalDays: < 1 } => Pair(whole.Hours, "h", whole.Minutes, "m"),
                 _ => Pair((int)whole.TotalDays, "d", whole.Hours, "h"),
             };
 
             static string Pair(int major, string majorUnit, int minor, string minorUnit) =>
-                minor == 0 ? $"{major}{majorUnit}" : $"{major}{majorUnit} {minor}{minorUnit}";
+                minor == 0 ? Unit(major, majorUnit) : $"{Unit(major, majorUnit)} {Unit(minor, minorUnit)}";
         }
+
+        /// <summary>
+        /// A number and its unit, kept on one line by a non-breaking space; see
+        /// <see cref="FormatDuration"/>.
+        /// </summary>
+        public static string Unit(int value, string unit) => $"{value}\u00A0{unit}";
     }
 }

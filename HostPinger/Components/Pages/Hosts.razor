@@ -804,9 +804,9 @@
         return age switch
         {
             { TotalSeconds: < 5 } => "just now",
-            { TotalMinutes: < 1 } => $"{(int)age.TotalSeconds}s ago",
-            { TotalHours: < 1 } => $"{(int)age.TotalMinutes}m ago",
-            { TotalDays: < 1 } => $"{(int)age.TotalHours}h ago",
+            { TotalMinutes: < 1 } => $"{Downtime.Unit((int)age.TotalSeconds, "s")} ago",
+            { TotalHours: < 1 } => $"{Downtime.Unit((int)age.TotalMinutes, "m")} ago",
+            { TotalDays: < 1 } => $"{Downtime.Unit((int)age.TotalHours, "h")} ago",
             _ => timestampUtc.ToLocalTime().ToString("g"),
         };
     }

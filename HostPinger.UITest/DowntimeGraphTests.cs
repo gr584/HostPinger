@@ -55,8 +55,7 @@ namespace HostPinger.UITest
                 // Paused, so the outage stays on screen instead of being dragged back to the
                 // present five seconds after it was opened.
                 await Assertions.Expect(Page.Locator(".live-state")).ToHaveTextAsync("Paused");
-                await Assertions.Expect(Page.Locator(".range-state")).ToHaveTextAsync("Custom range");
-                await Assertions.Expect(Page.Locator(".range-duration")).ToHaveTextAsync("1h 10m");
+                await Assertions.Expect(Page.Locator(".range-width")).ToHaveTextAsync("1 h 10 m:");
             });
         }
 
@@ -81,7 +80,7 @@ namespace HostPinger.UITest
             {
                 await Assertions.Expect(Page).ToHaveURLAsync(new Regex($@"/graph/{hostId}\?window=54\d\d$"));
                 await Assertions.Expect(Page.Locator(".live-state")).ToHaveTextAsync("Live");
-                await Assertions.Expect(Page.Locator(".range-state")).ToHaveTextAsync(new Regex(@"^Last 1h 3\dm$"));
+                await Assertions.Expect(Page.Locator(".range-width")).ToHaveTextAsync(new Regex(@"^1\sh 3\d\sm:$"));
             });
         }
 
@@ -98,7 +97,7 @@ namespace HostPinger.UITest
         private async Task OpenDowntimeAsync(string name)
         {
             await Assertions.Expect(DowntimeCell(name).Locator(".ping-value")).ToBeVisibleAsync();
-            await ClickUntilAsync(DowntimeCell(name), Page.Locator(".range-state"));
+            await ClickUntilAsync(DowntimeCell(name), Page.Locator(".range-width"));
         }
 
         /// <summary>

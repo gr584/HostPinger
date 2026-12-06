@@ -130,7 +130,7 @@ namespace HostPinger.Core.Services
                 if (MayLog(address))
                 {
                     _logger.LogWarning(
-                        "Resolving {Address} took longer than {TimeoutMs}ms; skipping it this round.",
+                        "Resolving {Address} took longer than {TimeoutMs} ms; skipping it this round.",
                         address,
                         resolveTimeoutMilliseconds);
                 }

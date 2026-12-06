@@ -55,7 +55,7 @@ namespace HostPinger.UITest
 
                 // The reason of the most recent failure, not of the first one recorded.
                 await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync("Timed out");
-                await Assertions.Expect(cells.Nth(3)).ToContainTextAsync("2m ago");
+                await Assertions.Expect(cells.Nth(3)).ToContainTextAsync("2 m ago");
                 await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync("2");
                 await Assertions.Expect(cells.Nth(5)).ToHaveTextAsync("4");
                 await Assertions.Expect(cells.Nth(6)).ToHaveTextAsync("5");

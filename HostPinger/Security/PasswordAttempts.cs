@@ -177,7 +177,7 @@ namespace HostPinger.Security
                     // be able to stretch a wait that the owner of the password is also sitting out.
                     var left = tally.OpenAt - now;
                     logger.LogDebug(
-                        "Turned away a password attempt from {Address} with {Seconds:F0}s of its wait left.",
+                        "Turned away a password attempt from {Address} with {Seconds:F0} s of its wait left.",
                         RequestOrigin.Describe(origin),
                         left.TotalSeconds);
 

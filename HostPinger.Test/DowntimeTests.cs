@@ -26,15 +26,15 @@ namespace HostPinger.Test
             });
         }
 
-        [TestCase(0, "0s")]
-        [TestCase(1, "1s")]
-        [TestCase(59, "59s")]
-        [TestCase(60, "1m")]
-        [TestCase(200, "3m 20s")]
-        [TestCase(3600, "1h")]
-        [TestCase(7500, "2h 5m")]
-        [TestCase(86400, "1d")]
-        [TestCase(367200, "4d 6h")]
+        [TestCase(0, "0\u00A0s")]
+        [TestCase(1, "1\u00A0s")]
+        [TestCase(59, "59\u00A0s")]
+        [TestCase(60, "1\u00A0m")]
+        [TestCase(200, "3\u00A0m 20\u00A0s")]
+        [TestCase(3600, "1\u00A0h")]
+        [TestCase(7500, "2\u00A0h 5\u00A0m")]
+        [TestCase(86400, "1\u00A0d")]
+        [TestCase(367200, "4\u00A0d 6\u00A0h")]
         public void FormatDuration_UsesTheTwoLargestNonZeroUnits(int seconds, string expected)
         {
             Assert.That(Downtime.FormatDuration(TimeSpan.FromSeconds(seconds)), Is.EqualTo(expected));
@@ -43,7 +43,7 @@ namespace HostPinger.Test
         [Test]
         public void FormatDuration_DropsFractionsOfASecond()
         {
-            Assert.That(Downtime.FormatDuration(TimeSpan.FromMilliseconds(1900)), Is.EqualTo("1s"));
+            Assert.That(Downtime.FormatDuration(TimeSpan.FromMilliseconds(1900)), Is.EqualTo("1\u00A0s"));
         }
 
         /// <summary>
@@ -53,7 +53,7 @@ namespace HostPinger.Test
         [Test]
         public void FormatDuration_ClampsNegativeSpansToZero()
         {
-            Assert.That(Downtime.FormatDuration(TimeSpan.FromSeconds(-30)), Is.EqualTo("0s"));
+            Assert.That(Downtime.FormatDuration(TimeSpan.FromSeconds(-30)), Is.EqualTo("0\u00A0s"));
         }
     }
 }

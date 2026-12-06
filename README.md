@@ -83,8 +83,9 @@ and resizes with the window.
   what it means: run it into the right-hand edge of a live chart and it picks a narrower window
   that still ends at *now*, so the chart goes on following the clock; stop short of the edge, or
   zoom in further on a period already picked out, and it is a fixed period out of the past.
-- **Live and paused** — a bar above the chart gives the exact range on screen, and the top of the
-  controls beside it says which of those two it is. A fixed period reads as
+- **Live and paused** — a bar above the chart gives the width of the range on screen and its
+  exact times, such as *7 d: 28 Nov 17:17:37 → 5 Dec 17:17:37*, and the top of the controls beside
+  it says which of those two it is. A fixed period reads as
   <span class="badge text-bg-warning">**Paused**</span>, and the five-second refresh stops for as
   long as one is on screen, so it stays where it was put rather than being dragged back to the
   present. **Resume live**, beside it and greyed out while the chart is live, keeps the width of

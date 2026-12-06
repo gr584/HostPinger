@@ -30,12 +30,8 @@ else
             else
             {
                 <div class="range-bar">
-                    <span class="range-state">@RangeStateText</span>
+                    <span class="range-width">@RangeWidthText:</span>
                     <span class="range-times">@RangeTimesText</span>
-                    @if (IsPaused)
-                    {
-                        <span class="range-duration">@Downtime.FormatDuration(_rangeEnd - _rangeStart)</span>
-                    }
                 </div>
 
                 <LineChart Series="_series" RangeStartUtc="_rangeStart" RangeEndUtc="_rangeEnd" UpdateInterval="UpdateInterval"
@@ -269,24 +265,28 @@ else
     /// </summary>
     private TimeSpan UpdateInterval => TimeSpan.FromSeconds(Math.Max(1, Settings.CurrentPinger.IntervalSeconds));
 
-    /// <summary>What the range on screen is: a width ending now, or a fixed slice of the past.</summary>
-    private string RangeStateText => IsPaused ? "Custom range" : $"Last {WindowText}";
+    /// <summary>
+    /// How much time the chart covers, live or paused alike: whether it is following the clock is
+    /// the Live and Paused state's to say, beside the chart.
+    /// </summary>
+    private string RangeWidthText => WidthText(IsPaused ? _rangeEnd - _rangeStart : _window);
 
-    private string WindowText
+    /// <summary>
+    /// A width by the name its time-window button gives it, so that a paused fifteen minutes reads
+    /// "15 min" as the button and the live window do, and otherwise as a duration: zooming or
+    /// moving leaves widths no button has a name for.
+    /// </summary>
+    private static string WidthText(TimeSpan width)
     {
-        get
+        foreach (var window in Windows)
         {
-            foreach (var window in Windows)
+            if (window.Span == width)
             {
-                if (window.Span == _window)
-                {
-                    return window.Label;
-                }
+                return window.Label;
             }
-
-            // Zooming into a live window leaves a width no preset has a name for.
-            return Downtime.FormatDuration(_window);
         }
+
+        return Downtime.FormatDuration(width);
     }
 
     /// <summary>

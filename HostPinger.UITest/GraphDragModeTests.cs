@@ -24,9 +24,7 @@ namespace HostPinger.UITest
 
         private ILocator Badge => Page.Locator(".live-state");
 
-        private ILocator State => Page.Locator(".range-state");
-
-        private ILocator Duration => Page.Locator(".range-duration");
+        private ILocator Width => Page.Locator(".range-width");
 
         private ILocator Times => Page.Locator(".range-times");
 
@@ -45,7 +43,7 @@ namespace HostPinger.UITest
 
             await Button("Zoom out").ClickAsync();
 
-            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
+            await Assertions.Expect(Width).ToHaveTextAsync("2 h:");
             await Assertions.Expect(Badge).ToHaveTextAsync("Live");
             await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
             await Assertions.Expect(Button("Zoom")).ToHaveAttributeAsync("aria-pressed", "false");
@@ -66,7 +64,7 @@ namespace HostPinger.UITest
             await Button("Zoom out").ClickAsync();
 
             await Assertions.Expect(Badge).ToHaveTextAsync("Live");
-            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
+            await Assertions.Expect(Width).ToHaveTextAsync("2 h:");
         }
 
         /// <summary>
@@ -90,7 +88,7 @@ namespace HostPinger.UITest
 
             await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(-30), end.AddMinutes(-30)));
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
-            await Assertions.Expect(Duration).ToHaveTextAsync("1h");
+            await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
         }
 
         /// <summary>
@@ -107,11 +105,11 @@ namespace HostPinger.UITest
 
             await DragAcrossPlotAsync(0.25f, 0.5f);
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
-            await Assertions.Expect(Duration).ToHaveTextAsync("1h");
+            await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
 
             await DragAcrossPlotAsync(0.9f, 0.1f);
             await Assertions.Expect(Badge).ToHaveTextAsync("Live");
-            await Assertions.Expect(State).ToHaveTextAsync("Last 1 h");
+            await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
         }
 
         /// <summary>
@@ -128,7 +126,7 @@ namespace HostPinger.UITest
 
             await DragAcrossPlotAsync(0.25f, 0.75f);
 
-            await Assertions.Expect(Duration).ToHaveTextAsync(new Regex(@"^(29m 5\ds|30m|30m [0-4]s)$"));
+            await Assertions.Expect(Width).ToHaveTextAsync(new Regex(@"^(29\sm 5\d\ss|30\sm|30\sm [0-4]\ss):$"));
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
         }
 
@@ -143,11 +141,12 @@ namespace HostPinger.UITest
             var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
             await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-2), end)}");
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+            await Assertions.Expect(Width).ToHaveTextAsync("2 h:");
 
             await Button("Resume live").ClickAsync();
 
             await Assertions.Expect(Badge).ToHaveTextAsync("Live");
-            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
+            await Assertions.Expect(Width).ToHaveTextAsync("2 h:");
         }
 
         /// <summary>

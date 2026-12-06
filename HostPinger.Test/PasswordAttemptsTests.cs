@@ -144,7 +144,7 @@ namespace HostPinger.Test
             {
                 Assert.That(fourth.Result, Is.EqualTo(PasswordAttemptResult.Wrong));
                 Assert.That(fourth.Wait, Is.EqualTo(TimeSpan.FromSeconds(5)));
-                Assert.That(fourth.WaitMessage, Is.EqualTo("Too many wrong passwords. Try again in 5s."));
+                Assert.That(fourth.WaitMessage, Is.EqualTo("Too many wrong passwords. Try again in 5\u00A0s."));
             });
         }
 
@@ -406,13 +406,13 @@ namespace HostPinger.Test
                     Is.EqualTo("Too many wrong passwords. You can try again now."));
                 Assert.That(
                     PasswordAttempt.Waiting(TimeSpan.FromMilliseconds(120)),
-                    Is.EqualTo("Too many wrong passwords. Try again in 1s."));
+                    Is.EqualTo("Too many wrong passwords. Try again in 1\u00A0s."));
                 Assert.That(
                     PasswordAttempt.Waiting(TimeSpan.FromSeconds(80)),
-                    Is.EqualTo("Too many wrong passwords. Try again in 1m 20s."));
+                    Is.EqualTo("Too many wrong passwords. Try again in 1\u00A0m 20\u00A0s."));
                 Assert.That(
                     PasswordAttempt.Waiting(TimeSpan.FromHours(1)),
-                    Is.EqualTo("Too many wrong passwords. Try again in 1h."));
+                    Is.EqualTo("Too many wrong passwords. Try again in 1\u00A0h."));
             });
         }
 
