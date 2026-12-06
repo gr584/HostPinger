@@ -180,6 +180,47 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// A time-window button on a paused chart changes the width about the middle of the range
+        /// on screen and leaves the chart paused there, rather than taking it back to now; the
+        /// button of the width on screen is lit, paused as well as live.
+        /// </summary>
+        [Test]
+        public async Task TimeWindow_OnAPausedChartChangesOnlyTheWidth()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
+            end = end.AddSeconds(30 - end.Second);
+            var start = end.AddHours(-2);
+            await GoLiveAsync($"/graph/{hostId}?{Query(start, end)}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+
+            await Button("1 h").ClickAsync();
+
+            await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(30), end.AddMinutes(-30)));
+            await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+            await Assertions.Expect(Button("1 h")).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
+        }
+
+        /// <summary>
+        /// A time-window button that widens a paused chart far enough to reach now follows the clock
+        /// at that width, as Zoom out does.
+        /// </summary>
+        [Test]
+        public async Task TimeWindow_FollowsTheClockWhenTheWidthReachesNow()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddHours(-3);
+            await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-1), end)}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+
+            await Button("24 h").ClickAsync();
+
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(Width).ToHaveTextAsync("24 h:");
+        }
+
+        /// <summary>
         /// Opens the page and waits until the live page answers, by opening and closing the host
         /// picker, which only the live page does. The controls cannot be retried the way
         /// <see cref="BrowserTest.ClickUntilAsync"/> retries a click, since a zoom or a move

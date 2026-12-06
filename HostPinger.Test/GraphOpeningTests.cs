@@ -348,6 +348,66 @@ namespace HostPinger.Test
         }
 
         /// <summary>
+        /// A time-window button sets a live chart to that width, still following the clock.
+        /// </summary>
+        [Test]
+        public void Resize_SetsAWindowsWidthAndLeavesItFollowingTheClock()
+        {
+            var hour = new GraphOpening.Window(TimeSpan.FromHours(1));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    hour.Resize(TimeSpan.FromMinutes(15), LongAfter),
+                    Is.EqualTo(new GraphOpening.Window(TimeSpan.FromMinutes(15))));
+                Assert.That(
+                    hour.Resize(TimeSpan.FromDays(7), LongAfter),
+                    Is.EqualTo(new GraphOpening.Window(TimeSpan.FromDays(7))));
+            });
+        }
+
+        /// <summary>
+        /// On a period well in the past a time-window button changes the width about its middle,
+        /// narrower or wider, and leaves the chart held still there rather than taking it to now.
+        /// </summary>
+        [Test]
+        public void Resize_ScalesAPeriodAboutItsMiddleAndKeepsItPinned()
+        {
+            var period = new GraphOpening.Period(Start, Start.AddHours(2));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    period.Resize(TimeSpan.FromMinutes(15), LongAfter),
+                    Is.EqualTo(new GraphOpening.Period(Start.AddMinutes(52.5), Start.AddMinutes(67.5))));
+                Assert.That(
+                    period.Resize(TimeSpan.FromHours(6), LongAfter),
+                    Is.EqualTo(new GraphOpening.Period(Start.AddHours(-2), Start.AddHours(4))));
+            });
+        }
+
+        /// <summary>
+        /// Where the new width brings a period near enough to now it follows the clock at that
+        /// width, as zooming out does, by the same tenth of the new width.
+        /// </summary>
+        [Test]
+        public void Resize_FollowsTheClockOnceTheWidthComesNearNow()
+        {
+            var period = new GraphOpening.Period(Start, Start.AddHours(2));
+
+            Assert.Multiple(() =>
+            {
+                // Six hours about the middle would end at four; a tenth of six is 36 minutes.
+                Assert.That(
+                    period.Resize(TimeSpan.FromHours(6), Start.AddHours(4).AddMinutes(36)),
+                    Is.EqualTo(new GraphOpening.Window(TimeSpan.FromHours(6))));
+                Assert.That(
+                    period.Resize(TimeSpan.FromHours(6), Start.AddHours(4).AddMinutes(36).AddTicks(1)),
+                    Is.EqualTo(new GraphOpening.Period(Start.AddHours(-2), Start.AddHours(4))));
+            });
+        }
+
+        /// <summary>
         /// Moving a live chart back pins it: what it shows is now a stretch of the past, the same
         /// width as before.
         /// </summary>

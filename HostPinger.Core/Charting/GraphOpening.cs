@@ -119,7 +119,22 @@ namespace HostPinger.Core.Charting
 
             var width = RangeWidth;
             var scaled = Clamp(width * factor);
-            scaled = factor < 1 ? Min(scaled, width) : Max(scaled, width);
+            return ScaledTo(factor < 1 ? Min(scaled, width) : Max(scaled, width), nowUtc);
+        }
+
+        /// <summary>
+        /// The same chart at <paramref name="width"/>, by the rule <see cref="Zoom"/> follows: what
+        /// a time-window button puts it on. A window takes the width and goes on following the
+        /// clock; a period takes it about its middle, and follows the clock only where that brings
+        /// it near enough to now (see <see cref="NearNow"/>), so a button pressed on a stretch of the
+        /// past changes how much of it is on screen and leaves the chart held still on it.
+        /// </summary>
+        /// <param name="width">How much time the chart is to cover, kept within the widths it draws.</param>
+        /// <param name="nowUtc">The present, which is where a window ends.</param>
+        public GraphOpening Resize(TimeSpan width, DateTime nowUtc) => ScaledTo(Clamp(width), nowUtc);
+
+        private GraphOpening ScaledTo(TimeSpan scaled, DateTime nowUtc)
+        {
             switch (this)
             {
                 case Window:
@@ -129,7 +144,7 @@ namespace HostPinger.Core.Charting
                     // Measured against now and the calendar's ends rather than by working out the
                     // new ends first, which an address's period at either end of the calendar would
                     // take past it.
-                    var middle = period.StartUtc + width / 2;
+                    var middle = period.StartUtc + RangeWidth / 2;
                     if (NearNow(nowUtc - middle - (scaled - scaled / 2), scaled))
                     {
                         return new Window(scaled);

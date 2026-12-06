@@ -71,7 +71,7 @@ else
                 @foreach (var window in Windows)
                 {
                     <button type="button"
-                            class="btn btn-sm @(!IsPaused && window.Span == _window ? "btn-primary" : "btn-outline-secondary")"
+                            class="btn btn-sm @(window.Span == ShowingWidth ? "btn-primary" : "btn-outline-secondary")"
                             @onclick="() => SetWindowAsync(window.Span)">@window.Label</button>
                 }
             </div>
@@ -274,6 +274,12 @@ else
     /// the Live and Paused state's to say, beside the chart.
     /// </summary>
     private string RangeWidthText => WidthText(IsPaused ? _rangeEnd - _rangeStart : _window);
+
+    /// <summary>
+    /// How much time the chart covers, paused or live, which the time-window button of that width
+    /// marks: the buttons set a width, and a paused hour is still an hour.
+    /// </summary>
+    private TimeSpan ShowingWidth => _pinnedRange is (DateTime start, DateTime end) ? end - start : _window;
 
     /// <summary>
     /// A width by the name its time-window button gives it, so that a paused fifteen minutes reads
@@ -709,12 +715,12 @@ else
         }
     }
 
-    private async Task SetWindowAsync(TimeSpan window)
-    {
-        _window = window;
-        _pinnedRange = null;
-        await LoadAsync();
-    }
+    /// <summary>
+    /// Puts the chart at a time-window button's width the way Zoom out widens it, so that on a
+    /// paused chart it changes the width and not the stretch of time; see
+    /// <see cref="GraphOpening.Resize"/> for when that sets it following the clock.
+    /// </summary>
+    private Task SetWindowAsync(TimeSpan window) => ShowAsync(Showing.Resize(window, DateTime.UtcNow));
 
     /// <summary>
     /// Applies a range dragged out of the chart. A drag that ran up to the right-hand edge of a
