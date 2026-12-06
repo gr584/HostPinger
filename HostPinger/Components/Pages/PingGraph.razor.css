@@ -1,9 +1,12 @@
-/* The gap between the rows of controls beside the chart, which the range bar's height takes in too. */
+/*
+ * --graph-gap, set in app.css with the page's padding, is the page's one spacing. It is the
+ * margin on every side, the gap between the chart and the controls beside it, and the gap
+ * between rows and columns of those controls, and the range bar's height takes it in too.
+ */
 .graph-layout {
-    --settings-gap: 12px;
     display: flex;
     align-items: flex-start;
-    gap: 16px;
+    gap: var(--graph-gap);
     flex-wrap: wrap;
 }
 
@@ -14,7 +17,7 @@
 
 /*
  * Sits above the chart and says what is on screen: its width, then the range in absolute local
- * time. Drawn up over the page's top padding (.content in app.css) and that much taller, so the
+ * time. Drawn up over the page's top padding (the gap, in app.css) and that much taller, so the
  * line is centred in the whole gap between the top bar and the chart rather than in the part of
  * it below the padding. Below the padding it is as tall as the first row of controls beside it,
  * Live and Resume live, and the gap under that row, so that the chart's top edge is level with
@@ -30,8 +33,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 10px;
-    margin-top: -1.1rem;
-    min-height: calc(1.8125rem + 2px + var(--settings-gap) + 1.1rem);
+    margin-top: calc(-1 * var(--graph-gap));
+    min-height: calc(1.8125rem + 2px + 2 * var(--graph-gap));
     padding: 0 2px;
     font-size: 0.875rem;
 }
@@ -53,7 +56,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--settings-gap);
+    gap: var(--graph-gap);
     flex: 0 0 auto;
 }
 
@@ -66,7 +69,7 @@
 .view-tools {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: var(--settings-gap);
+    gap: var(--graph-gap);
     align-items: center;
 }
 

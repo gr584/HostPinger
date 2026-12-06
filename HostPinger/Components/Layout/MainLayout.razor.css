@@ -21,6 +21,9 @@ main {
     height: 3.5rem;
     display: flex;
     align-items: center;
+    /* The graph page's --graph-gap (app.css), so that the last button here lines up with the
+       graph page's controls below it. Outranks px-4 at every width. */
+    padding-right: 12px !important;
 }
 
 @media (min-width: 641px) {
@@ -47,6 +50,9 @@ main {
 
     .top-row, article {
         padding-left: 2rem !important;
+    }
+
+    article {
         padding-right: 1.5rem !important;
     }
 }

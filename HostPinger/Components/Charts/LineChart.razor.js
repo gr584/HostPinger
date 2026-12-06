@@ -28,16 +28,31 @@ export function observeSize(cardEl, plotEl, dotNetRef) {
     }
 
     const FALLBACK_HEIGHT = 340;
-    const BOTTOM_GAP = 16;
     const MIN_HEIGHT = 200;
     const isWide = () => window.matchMedia("(min-width: 900px)").matches;
+
+    // The space the page keeps below the card: the card's own bottom margin and the bottom
+    // padding, border and margin of each element it sits in. The card stops that far above the
+    // viewport's bottom, so the page's bottom edge is the viewport's and nothing scrolls. This
+    // assumes the card is the last thing in each of those elements, as it is on the graph page.
+    const spaceBelow = () => {
+        let total = 0;
+        for (let el = cardEl; el && el !== document.documentElement; el = el.parentElement) {
+            const style = getComputedStyle(el);
+            total += parseFloat(style.marginBottom) || 0;
+            if (el !== cardEl) {
+                total += (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+            }
+        }
+        return total;
+    };
 
     // Stretch the card to the viewport bottom (wide layouts only). Never sets a style on the
     // observed element (plotEl), so this can't feed back into the ResizeObserver below.
     const applyHeight = () => {
         if (isWide()) {
             const top = cardEl.getBoundingClientRect().top;
-            const available = Math.max(MIN_HEIGHT, window.innerHeight - top - BOTTOM_GAP);
+            const available = Math.max(MIN_HEIGHT, window.innerHeight - top - spaceBelow());
             cardEl.style.height = `${available}px`;
         } else {
             cardEl.style.height = "";

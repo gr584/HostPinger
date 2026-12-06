@@ -64,6 +64,20 @@ html {
     padding-top: 1.1rem;
 }
 
+/*
+ * The graph page has one spacing, --graph-gap, used between all of its parts (see
+ * PingGraph.razor.css) and here as its margin on every side. The top margin runs from the top bar
+ * to the first row of controls, the sides run from the content area's edges to the chart and the
+ * controls, and the bottom runs to the chart's card, which LineChart.razor.js stretches to the
+ * bottom of the viewport less this padding. Set here because the padding belongs to MainLayout's
+ * article, which the page's scoped CSS cannot reach. It has to outrank MainLayout's !important
+ * side padding and Bootstrap's px-4.
+ */
+article.content:has(> .graph-layout) {
+    --graph-gap: 12px;
+    padding: var(--graph-gap) !important;
+}
+
 h1:focus {
     outline: none;
 }
