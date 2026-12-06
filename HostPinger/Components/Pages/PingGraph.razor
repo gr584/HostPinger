@@ -32,6 +32,10 @@ else
                 <div class="range-bar">
                     <span class="range-width">@RangeWidthText:</span>
                     <span class="range-times">@RangeTimesText</span>
+                    @if (!HasDataInRange)
+                    {
+                        <span class="range-empty">No ping data in this range</span>
+                    }
                 </div>
 
                 <LineChart Series="_series" RangeStartUtc="_rangeStart" RangeEndUtc="_rangeEnd" UpdateInterval="UpdateInterval"
@@ -302,6 +306,13 @@ else
             return $"{start:d MMM HH:mm:ss} → {end.ToString(start.Date == end.Date ? "HH:mm:ss" : "d MMM HH:mm:ss")}";
         }
     }
+
+    /// <summary>
+    /// Whether any plotted host has a sample on screen. When none has, the chart still draws its
+    /// axes, so that a move can carry on past a stretch with nothing in it, and the bar says so.
+    /// </summary>
+    private bool HasDataInRange => _series.Any(series =>
+        series.Samples.Any(sample => sample.TimestampUtc >= _rangeStart && sample.TimestampUtc <= _rangeEnd));
 
     private string SelectionSummary => _selected.Count switch
     {

@@ -84,8 +84,10 @@ and resizes with the window.
   that still ends at *now*, so the chart goes on following the clock; stop short of the edge, or
   zoom in further on a period already picked out, and it is a fixed period out of the past.
 - **Live and paused** — a bar above the chart gives the width of the range on screen and its
-  exact times, such as *7 d: 28 Nov 17:17:37 → 5 Dec 17:17:37*, and the top of the controls beside
-  it says which of those two it is. A fixed period reads as
+  exact times, such as *7 d: 28 Nov 17:17:37 → 5 Dec 17:17:37*, and adds *No ping data in this
+  range* when none of the plotted hosts has a ping in it. The chart keeps its axes even then, so a
+  move can carry on through an empty stretch. The top of the controls beside the chart says which
+  of live and paused it is. A fixed period reads as
   <span class="badge text-bg-warning">**Paused**</span>, and the five-second refresh stops for as
   long as one is on screen, so it stays where it was put rather than being dragged back to the
   present. **Resume live**, beside it and greyed out while the chart is live, keeps the width of

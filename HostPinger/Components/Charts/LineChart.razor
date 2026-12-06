@@ -4,107 +4,100 @@
 
 <div class="chart-card" @ref="_cardRef">
     <div class="chart-wrap" @ref="_plotRef">
-        @if (!HasAnyData)
-        {
-            <div class="chart-empty">No ping data in this window yet.</div>
-        }
-        else
-        {
-            <svg @ref="_svgRef" width="@F(_effectiveWidth)" height="@F(_effectiveHeight)" viewBox="0 0 @F(_effectiveWidth) @F(_effectiveHeight)" role="img"
-                 aria-label="Ping round-trip time over time" class="@SvgClass"
-                 @onpointerdown="OnPointerDownAsync" @onpointermove="OnPointerMove"
-                 @onpointerup="OnPointerUpAsync" @onpointercancel="CancelDrag"
-                 @onmouseleave="ClearHover">
-                @foreach (var tick in _yTicks)
-                {
-                    var y = YToPixel(tick);
-                    <line x1="@F(PlotLeft)" y1="@F(y)" x2="@F(PlotLeft + _plotWidth)" y2="@F(y)" class="grid" />
-                    @SvgText(PlotLeft - 8, y, "end", true, "tick-label", 11, YLabel(tick))
-                }
-                <line x1="@F(PlotLeft)" y1="@F(PlotTop + _plotHeight)" x2="@F(PlotLeft + _plotWidth)" y2="@F(PlotTop + _plotHeight)" class="axis" />
-
-                @*
-                    What a move drag slides: the time axis and the lines on it. Clipped to the plot
-                    only while it is being slid, so that at rest a tick label at either end of the
-                    axis is drawn whole, as it always was.
-                *@
-                @{ var offset = PlotOffset; }
-                @if (offset != 0)
-                {
-                    <defs>
-                        <clipPath id="@_clipId">
-                            <rect x="@F(PlotLeft)" y="0" width="@F(_plotWidth)" height="@F(_effectiveHeight)" />
-                        </clipPath>
-                    </defs>
-                }
-                <g clip-path="@(offset != 0 ? $"url(#{_clipId})" : null)">
-                <g transform="@(offset != 0 ? $"translate({F(offset)},0)" : null)">
-                @foreach (var tick in _xTicks)
-                {
-                    var x = XToPixel(tick);
-                    <line x1="@F(x)" y1="@F(PlotTop + _plotHeight)" x2="@F(x)" y2="@F(PlotTop + _plotHeight + 4)" class="axis" />
-                    @SvgText(x, PlotTop + _plotHeight + 17, "middle", false, "tick-label", 11, TimeLabel(tick))
-                }
-                @foreach (var item in _rendered)
-                {
-                    @foreach (var segment in item.Geometry.Segments)
-                    {
-                        @*
-                            A series colour is a var() naming a palette slot, so it goes in a style
-                            attribute rather than an SVG presentation attribute — var() is only
-                            reliably resolved in the former.
-                        *@
-                        @if (segment.Count == 1)
-                        {
-                            <circle cx="@F(segment[0].X + PlotLeft)" cy="@F(segment[0].Y + PlotTop)" r="2.5" style="fill:@item.Series.Color" />
-                        }
-                        else
-                        {
-                            <polyline points="@PointsAttribute(segment)" fill="none" style="stroke:@item.Series.Color"
-                                      stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-                        }
-                    }
-                    @foreach (var marker in item.Geometry.DownMarkers)
-                    {
-                        <path d="@DownMarkerPath(marker, item.Lane)" style="stroke:@item.Series.Color" stroke-width="1.5" fill="none" />
-                    }
-                }
-                </g>
-                </g>
-                @foreach (var item in _rendered)
-                {
-                    @if (_directLabels.TryGetValue(item.Series.Label, out var label))
-                    {
-                        <circle cx="@F(label.CircleX)" cy="@F(label.Y)" r="4" style="fill:@item.Series.Color" />
-                        @SvgText(label.TextX, label.Y, "start", true, "series-label", 12, item.Series.Label)
-                    }
-                }
-                @if (_hoverX is double crosshairX)
-                {
-                    <line x1="@F(crosshairX)" y1="@F(PlotTop)" x2="@F(crosshairX)" y2="@F(PlotTop + _plotHeight)" class="crosshair" />
-                }
-                @if (SelectionBand is (double bandLeft, double bandWidth))
-                {
-                    <rect x="@F(bandLeft)" y="@F(PlotTop)" width="@F(bandWidth)" height="@F(_plotHeight)" class="selection" />
-                    <line x1="@F(bandLeft)" y1="@F(PlotTop)" x2="@F(bandLeft)" y2="@F(PlotTop + _plotHeight)" class="selection-edge" />
-                    <line x1="@F(bandLeft + bandWidth)" y1="@F(PlotTop)" x2="@F(bandLeft + bandWidth)" y2="@F(PlotTop + _plotHeight)" class="selection-edge" />
-                    @SvgText(bandLeft + bandWidth / 2, PlotTop + 12, "middle", true, "selection-label", 11, SelectionDurationText)
-                }
-            </svg>
-            @if (_hoverX is double tooltipX && _hoverRows.Count > 0)
+        <svg @ref="_svgRef" width="@F(_effectiveWidth)" height="@F(_effectiveHeight)" viewBox="0 0 @F(_effectiveWidth) @F(_effectiveHeight)" role="img"
+             aria-label="Ping round-trip time over time" class="@SvgClass"
+             @onpointerdown="OnPointerDownAsync" @onpointermove="OnPointerMove"
+             @onpointerup="OnPointerUpAsync" @onpointercancel="CancelDrag"
+             @onmouseleave="ClearHover">
+            @foreach (var tick in _yTicks)
             {
-                <div class="chart-tooltip" style="left: @(F(TooltipLeft(tooltipX)))px; top: 12px;">
-                    <div class="tooltip-time">@_hoverTime</div>
-                    @foreach (var row in _hoverRows)
-                    {
-                        <div class="tooltip-row">
-                            <span class="swatch" style="background:@row.Color"></span>
-                            <span class="name">@row.Label</span>
-                            <span class="val">@row.Value</span>
-                        </div>
-                    }
-                </div>
+                var y = YToPixel(tick);
+                <line x1="@F(PlotLeft)" y1="@F(y)" x2="@F(PlotLeft + _plotWidth)" y2="@F(y)" class="grid" />
+                @SvgText(PlotLeft - 8, y, "end", true, "tick-label", 11, YLabel(tick))
             }
+            <line x1="@F(PlotLeft)" y1="@F(PlotTop + _plotHeight)" x2="@F(PlotLeft + _plotWidth)" y2="@F(PlotTop + _plotHeight)" class="axis" />
+
+            @*
+                What a move drag slides: the time axis and the lines on it. Clipped to the plot
+                only while it is being slid, so that at rest a tick label at either end of the
+                axis is drawn whole, as it always was.
+            *@
+            @{ var offset = PlotOffset; }
+            @if (offset != 0)
+            {
+                <defs>
+                    <clipPath id="@_clipId">
+                        <rect x="@F(PlotLeft)" y="0" width="@F(_plotWidth)" height="@F(_effectiveHeight)" />
+                    </clipPath>
+                </defs>
+            }
+            <g clip-path="@(offset != 0 ? $"url(#{_clipId})" : null)">
+            <g transform="@(offset != 0 ? $"translate({F(offset)},0)" : null)">
+            @foreach (var tick in _xTicks)
+            {
+                var x = XToPixel(tick);
+                <line x1="@F(x)" y1="@F(PlotTop + _plotHeight)" x2="@F(x)" y2="@F(PlotTop + _plotHeight + 4)" class="axis" />
+                @SvgText(x, PlotTop + _plotHeight + 17, "middle", false, "tick-label", 11, TimeLabel(tick))
+            }
+            @foreach (var item in _rendered)
+            {
+                @foreach (var segment in item.Geometry.Segments)
+                {
+                    @*
+                        A series colour is a var() naming a palette slot, so it goes in a style
+                        attribute rather than an SVG presentation attribute — var() is only
+                        reliably resolved in the former.
+                    *@
+                    @if (segment.Count == 1)
+                    {
+                        <circle cx="@F(segment[0].X + PlotLeft)" cy="@F(segment[0].Y + PlotTop)" r="2.5" style="fill:@item.Series.Color" />
+                    }
+                    else
+                    {
+                        <polyline points="@PointsAttribute(segment)" fill="none" style="stroke:@item.Series.Color"
+                                  stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+                    }
+                }
+                @foreach (var marker in item.Geometry.DownMarkers)
+                {
+                    <path d="@DownMarkerPath(marker, item.Lane)" style="stroke:@item.Series.Color" stroke-width="1.5" fill="none" />
+                }
+            }
+            </g>
+            </g>
+            @foreach (var item in _rendered)
+            {
+                @if (_directLabels.TryGetValue(item.Series.Label, out var label))
+                {
+                    <circle cx="@F(label.CircleX)" cy="@F(label.Y)" r="4" style="fill:@item.Series.Color" />
+                    @SvgText(label.TextX, label.Y, "start", true, "series-label", 12, item.Series.Label)
+                }
+            }
+            @if (_hoverX is double crosshairX)
+            {
+                <line x1="@F(crosshairX)" y1="@F(PlotTop)" x2="@F(crosshairX)" y2="@F(PlotTop + _plotHeight)" class="crosshair" />
+            }
+            @if (SelectionBand is (double bandLeft, double bandWidth))
+            {
+                <rect x="@F(bandLeft)" y="@F(PlotTop)" width="@F(bandWidth)" height="@F(_plotHeight)" class="selection" />
+                <line x1="@F(bandLeft)" y1="@F(PlotTop)" x2="@F(bandLeft)" y2="@F(PlotTop + _plotHeight)" class="selection-edge" />
+                <line x1="@F(bandLeft + bandWidth)" y1="@F(PlotTop)" x2="@F(bandLeft + bandWidth)" y2="@F(PlotTop + _plotHeight)" class="selection-edge" />
+                @SvgText(bandLeft + bandWidth / 2, PlotTop + 12, "middle", true, "selection-label", 11, SelectionDurationText)
+            }
+        </svg>
+        @if (_hoverX is double tooltipX && _hoverRows.Count > 0)
+        {
+            <div class="chart-tooltip" style="left: @(F(TooltipLeft(tooltipX)))px; top: 12px;">
+                <div class="tooltip-time">@_hoverTime</div>
+                @foreach (var row in _hoverRows)
+                {
+                    <div class="tooltip-row">
+                        <span class="swatch" style="background:@row.Color"></span>
+                        <span class="name">@row.Label</span>
+                        <span class="val">@row.Value</span>
+                    </div>
+                }
+            </div>
         }
     </div>
     @if (Series.Count >= 2)
@@ -234,8 +227,6 @@
     private sealed record RenderedSeries(ChartSeriesData Series, ChartSeriesGeometry Geometry, int Lane);
     private sealed record DirectLabel(double CircleX, double TextX, double Y);
     private sealed record HoverRow(string Label, string Color, string Value);
-
-    private bool HasAnyData => Series.Any(s => s.Samples.Count > 0);
 
     protected override void OnParametersSet()
     {

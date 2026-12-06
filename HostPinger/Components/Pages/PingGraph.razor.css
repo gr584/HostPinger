@@ -40,6 +40,10 @@
     font-variant-numeric: tabular-nums;
 }
 
+.range-empty {
+    color: var(--bs-warning-text-emphasis);
+}
+
 .graph-settings {
     display: flex;
     flex-direction: column;

@@ -28,6 +28,8 @@ namespace HostPinger.UITest
 
         private ILocator Times => Page.Locator(".range-times");
 
+        private ILocator NoData => Page.Locator(".range-empty");
+
         /// <summary>
         /// Zoom out doubles a live chart and leaves it live, and leaves the drag mode alone: a
         /// reader who chose Move is still moving afterwards.
@@ -89,6 +91,34 @@ namespace HostPinger.UITest
             await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(-30), end.AddMinutes(-30)));
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
             await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
+            await Assertions.Expect(NoData).ToHaveCountAsync(0);
+        }
+
+        /// <summary>
+        /// A range with no pings in it still draws the chart, so a move can carry on through it,
+        /// and the bar above says there is nothing there. Five days back is two before the
+        /// fixture's first ping.
+        /// </summary>
+        [Test]
+        public async Task Move_CarriesOnThroughARangeWithNoData()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-5);
+            end = end.AddSeconds(30 - end.Second);
+            var start = end.AddHours(-1);
+            await GoLiveAsync($"/graph/{hostId}?{Query(start, end)}");
+            await Assertions.Expect(NoData).ToHaveTextAsync("No ping data in this range");
+            await Button("Move").ClickAsync();
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+
+            await DragAcrossPlotAsync(0.25f, 0.75f);
+
+            await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(-30), end.AddMinutes(-30)));
+            await Assertions.Expect(NoData).ToHaveTextAsync("No ping data in this range");
+
+            await DragAcrossPlotAsync(0.75f, 0.25f);
+
+            await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start, end));
         }
 
         /// <summary>
@@ -200,8 +230,7 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
-        /// The fixture's host, with a ping every five minutes over the last three days: the chart
-        /// draws its plot, and so has something to drag, only once there is data in the range.
+        /// The fixture's host, with a ping every five minutes over the last three days.
         /// </summary>
         private static async Task<int> SeedAsync()
         {

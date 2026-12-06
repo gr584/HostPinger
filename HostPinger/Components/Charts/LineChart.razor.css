@@ -45,12 +45,6 @@
     min-height: 0;
 }
 
-.chart-empty {
-    color: var(--chart-ink-muted);
-    padding: 48px 24px;
-    text-align: center;
-}
-
 /*
  * The axis labels are injected as markup and so carry no scope attribute of their own; ::deep
  * reaches them through the wrapper, which does. Colouring them here rather than with a fill
