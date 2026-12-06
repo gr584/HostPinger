@@ -457,6 +457,39 @@ namespace HostPinger.Test
             });
         }
 
+        /// <summary>
+        /// What Resume live puts the chart on: the period's own width ending at now, however
+        /// narrow a drag picked it out, and a window as it is.
+        /// </summary>
+        [Test]
+        public void FollowingTheClock_KeepsTheWidthOnScreen()
+        {
+            var window = new GraphOpening.Window(TimeSpan.FromMinutes(15));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    new GraphOpening.Period(Start, Start.AddHours(2)).FollowingTheClock,
+                    Is.EqualTo(new GraphOpening.Window(TimeSpan.FromHours(2))));
+                Assert.That(
+                    new GraphOpening.Period(Start, Start.AddSeconds(20)).FollowingTheClock,
+                    Is.EqualTo(new GraphOpening.Window(TimeSpan.FromSeconds(20))));
+                Assert.That(window.FollowingTheClock, Is.SameAs(window));
+            });
+        }
+
+        /// <summary>
+        /// A period wider than the chart draws, which an address can ask for, follows the clock at
+        /// the widest it does, so that now minus the width is still on the calendar.
+        /// </summary>
+        [Test]
+        public void FollowingTheClock_CapsAPeriodWiderThanTheChartDraws()
+        {
+            var ages = new GraphOpening.Period(DateTime.MinValue, Start);
+
+            Assert.That(ages.FollowingTheClock, Is.EqualTo(new GraphOpening.Window(TimeSpan.FromDays(365))));
+        }
+
         /// <summary>The calendar's ends, as for <see cref="Zoom_StaysOnTheCalendar"/>.</summary>
         [Test]
         public void Pan_StaysOnTheCalendar()

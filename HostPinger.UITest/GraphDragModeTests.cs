@@ -7,10 +7,10 @@ namespace HostPinger.UITest
 {
     /// <summary>
     /// The controls above the graph's time windows: Zoom and Move, which say what a drag across
-    /// the chart does, and Zoom out. Where a move or a zoom lands is GraphOpeningTests' business;
-    /// what only a browser can settle is that a drag reaches the page as the mode says, that the
-    /// page takes it from what is on screen, and that it pins the chart or sets it following the
-    /// clock as GraphOpening says.
+    /// the chart does, Zoom out and Resume live. Where a move or a zoom lands is
+    /// GraphOpeningTests' business; what only a browser can settle is that a drag reaches the page
+    /// as the mode says, that the page takes it from what is on screen, and that it pins the chart
+    /// or sets it following the clock as GraphOpening says.
     /// </summary>
     [Parallelizable(ParallelScope.Self)]
     public class GraphDragModeTests : BrowserTest
@@ -130,6 +130,24 @@ namespace HostPinger.UITest
 
             await Assertions.Expect(Duration).ToHaveTextAsync(new Regex(@"^(29m 5\ds|30m|30m [0-4]s)$"));
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+        }
+
+        /// <summary>
+        /// Resume live keeps the width of the range on screen: a two-hour period resumes as the
+        /// last two hours, not as the hour the page would have opened on.
+        /// </summary>
+        [Test]
+        public async Task ResumeLive_KeepsTheRangeOnScreen()
+        {
+            var hostId = await SeedAsync();
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
+            await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-2), end)}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+
+            await Button("Resume live").ClickAsync();
+
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(State).ToHaveTextAsync("Last 2h");
         }
 
         /// <summary>

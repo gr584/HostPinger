@@ -191,6 +191,15 @@ namespace HostPinger.Core.Charting
         }
 
         /// <summary>
+        /// The chart at the width it is, following the clock: what Resume live puts it on, so that
+        /// leaving a period keeps the range the reader picked and only brings it up to now. A
+        /// window already is one. A period keeps its width as it is, however narrow a drag picked
+        /// it out, except that one wider than the widest the chart draws, which only an address
+        /// can ask for, is cut back to it, since "now minus the width" has to be on the calendar.
+        /// </summary>
+        public Window FollowingTheClock => this as Window ?? new Window(Min(RangeWidth, MaximumWidth));
+
+        /// <summary>
         /// Whether a range <paramref name="width"/> wide that a zoom out or a slide on towards now
         /// left ending <paramref name="gap"/> before now (or after it, for a negative gap) is near
         /// enough to the present to follow the clock instead: within a tenth of its width, the

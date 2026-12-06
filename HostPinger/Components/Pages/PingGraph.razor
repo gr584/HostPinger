@@ -196,13 +196,10 @@ else
     private HashSet<int> _selected = [];
     private TimeSpan _window = TimeSpan.FromHours(1);
 
-    // A range dragged out of the chart that does not run up to now, carrying the window width to
-    // put back when it is let go of. The range is held as two absolute instants rather than a
-    // width, because the whole point of it is that it stays where it was put while the clock moves
-    // on; null means the chart is following the clock at _window wide. The width to return to
-    // travels with the range rather than sitting in a field of its own so that clearing the one
-    // cannot leave the other behind.
-    private (DateTime StartUtc, DateTime EndUtc, TimeSpan ResumeWindow)? _pinnedRange;
+    // A range dragged out of the chart that does not run up to now. Held as two absolute instants
+    // rather than a width, because the whole point of it is that it stays where it was put while
+    // the clock moves on; null means the chart is following the clock at _window wide.
+    private (DateTime StartUtc, DateTime EndUtc)? _pinnedRange;
     private List<ChartSeriesData> _series = [];
 
     // The read behind each plotted host's series, by host id, which is what the next refresh
@@ -260,7 +257,7 @@ else
     private ChartDragMode _dragMode = ChartDragMode.Zoom;
 
     /// <summary>What the chart is showing, in the form zooming out and moving work on.</summary>
-    private GraphOpening Showing => _pinnedRange is (DateTime start, DateTime end, _)
+    private GraphOpening Showing => _pinnedRange is (DateTime start, DateTime end)
         ? new GraphOpening.Period(start, end)
         : new GraphOpening.Window(_window);
 
@@ -375,7 +372,7 @@ else
         }
 
         var plotted = _selected.Where(selectedId => read.Hosts.Any(h => h.Id == selectedId)).ToHashSet();
-        var sameRange = _pinnedRange is (DateTime start, DateTime end, _)
+        var sameRange = _pinnedRange is (DateTime start, DateTime end)
             ? read.RangeStartUtc == start && read.RangeEndUtc == end
             : read.RangeEndUtc - read.RangeStartUtc == _window;
         return plotted.SetEquals(read.SeriesReads.Keys) && sameRange ? read : null;
@@ -516,7 +513,7 @@ else
 
         DateTime rangeStart;
         DateTime rangeEnd;
-        if (_pinnedRange is (DateTime pinnedStart, DateTime pinnedEnd, _))
+        if (_pinnedRange is (DateTime pinnedStart, DateTime pinnedEnd))
         {
             rangeStart = pinnedStart;
             rangeEnd = pinnedEnd;
@@ -586,10 +583,9 @@ else
 
     /// <summary>
     /// Opens on whatever the address asks for. A period pins the chart exactly as dragging one out
-    /// of it does: it holds still and the five-second refresh leaves it alone until it is resumed,
-    /// to the window the page would have opened on had the address said nothing, since there was no
-    /// window on screen before it to put back. A width leaves the chart following the clock over
-    /// that much time, so what is on it goes on arriving.
+    /// of it does: it holds still and the five-second refresh leaves it alone until it is resumed.
+    /// A width leaves the chart following the clock over that much time, so what is on it goes on
+    /// arriving.
     /// </summary>
     /// <remarks>
     /// Acted on once per opening rather than once per parameters set: the picker rewrites the
@@ -609,7 +605,7 @@ else
         switch (opening)
         {
             case GraphOpening.Period period:
-                _pinnedRange = (period.StartUtc, period.EndUtc, _window);
+                _pinnedRange = (period.StartUtc, period.EndUtc);
                 break;
 
             case GraphOpening.Window window:
@@ -726,13 +722,7 @@ else
         }
         else
         {
-            // The window to come back to is taken on the way in and then carried across any further
-            // zooming: narrowing a pinned range again is still the same excursion into the past,
-            // and resuming should undo the whole of it rather than one step of it.
-            _pinnedRange = (
-                selection.StartUtc,
-                selection.EndUtc,
-                _pinnedRange?.ResumeWindow ?? _window);
+            _pinnedRange = (selection.StartUtc, selection.EndUtc);
         }
 
         await LoadAsync();
@@ -757,8 +747,7 @@ else
     /// <summary>
     /// Puts the chart on another opening, worked out against the clock as it is at the click or
     /// the release rather than as it was when the page was drawn. A period pins the chart the way
-    /// a drag-to-zoom does, carrying the window to resume to across any number of moves and zooms;
-    /// a window sets the chart following the clock at that width.
+    /// a drag-to-zoom does; a window sets the chart following the clock at that width.
     /// </summary>
     private async Task ShowAsync(GraphOpening next)
     {
@@ -770,7 +759,7 @@ else
         switch (next)
         {
             case GraphOpening.Period period:
-                _pinnedRange = (period.StartUtc, period.EndUtc, _pinnedRange?.ResumeWindow ?? _window);
+                _pinnedRange = (period.StartUtc, period.EndUtc);
                 break;
 
             case GraphOpening.Window window:
@@ -783,21 +772,11 @@ else
     }
 
     /// <summary>
-    /// Follows the clock again over the window that was on screen before the zoom, so that leaving
-    /// a pinned range puts the chart back where it was rather than at whatever width happened to be
-    /// dragged out along the way.
+    /// Follows the clock again at the width of the range on screen, so that leaving a pinned range
+    /// keeps the range the reader picked and only brings it up to now; see
+    /// <see cref="GraphOpening.FollowingTheClock"/>.
     /// </summary>
-    private async Task ResumeLiveAsync()
-    {
-        if (_pinnedRange is not (_, _, TimeSpan resumeWindow))
-        {
-            return;
-        }
-
-        _window = resumeWindow;
-        _pinnedRange = null;
-        await LoadAsync();
-    }
+    private Task ResumeLiveAsync() => ShowAsync(Showing.FollowingTheClock);
 
     /// <summary>
     /// Whether a base-relative address is one of this page's two routes, with or without hosts and
