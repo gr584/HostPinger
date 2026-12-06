@@ -6,7 +6,9 @@
     color: white;
     position: absolute;
     top: 0.5rem;
-    right: 1rem;
+    /* The page margin (app.css), so that on narrow screens it lines up with the top bar's buttons
+       below it. */
+    right: var(--page-gap);
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255, 255, 255, 0.55%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") no-repeat center/1.75rem rgba(255, 255, 255, 0.1);
 }
@@ -15,9 +17,19 @@
     background-color: rgba(255, 255, 255, 0.5);
 }
 
+/*
+ * The name starts where the links' icons do: the page margin (app.css) that the links are inset
+ * by, then the 1rem of padding Bootstrap gives a .nav-link, here in place of .container-fluid's
+ * 0.75rem.
+ */
 .top-row {
     min-height: 3.5rem;
     background-color: rgba(0,0,0,0.4);
+    padding-left: var(--page-gap);
+}
+
+.top-row > .container-fluid {
+    padding-left: 1rem;
 }
 
 .navbar-brand {
@@ -29,7 +41,7 @@
     position: relative;
     width: 1.25rem;
     height: 1.25rem;
-    margin-right: 0.75rem;
+    margin-right: var(--page-gap);
     top: -1px;
     background-size: cover;
 
@@ -61,17 +73,19 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' class='bi bi-info-circle-fill' viewBox='0 0 16 16'%3E%3Cpath d='M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.303.006-.412-.297-.486L6.4 7.28l.081-.381 2.45-.307zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z'/%3E%3C/svg%3E");
 }
 
+/* The list sits the page margin (app.css) in from the sidebar's edges and the top bar, as a page's
+   content does; the links in it are 0.25rem apart, close enough to read as one list. */
 .nav-item {
     font-size: 0.9rem;
-    padding-bottom: 0.25rem;
+    padding: 0 var(--page-gap) 0.25rem;
 }
 
     .nav-item:first-of-type {
-        padding-top: 0.75rem;
+        padding-top: var(--page-gap);
     }
 
     .nav-item:last-of-type {
-        padding-bottom: 0.75rem;
+        padding-bottom: var(--page-gap);
     }
 
     .nav-item ::deep .nav-link {

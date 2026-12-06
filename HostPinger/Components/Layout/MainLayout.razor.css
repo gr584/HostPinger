@@ -17,13 +17,13 @@ main {
     background-color: var(--bs-tertiary-bg);
     border-bottom: 1px solid var(--bs-border-color);
     justify-content: flex-end;
-    gap: 0.75rem;
+    gap: var(--page-gap);
     height: 3.5rem;
     display: flex;
     align-items: center;
-    /* The graph page's --graph-gap (app.css), so that the last button here lines up with the
-       graph page's controls below it. Outranks px-4 at every width. */
-    padding-right: 12px !important;
+    /* The page margin (app.css), as the article below has, so the last button here lines up with
+       the right edge of the page. */
+    padding: 0 var(--page-gap);
 }
 
 @media (min-width: 641px) {
@@ -46,14 +46,6 @@ main {
         position: sticky;
         top: 0;
         z-index: 1;
-    }
-
-    .top-row, article {
-        padding-left: 2rem !important;
-    }
-
-    article {
-        padding-right: 1.5rem !important;
     }
 }
 

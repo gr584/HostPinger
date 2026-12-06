@@ -1,12 +1,12 @@
 /*
- * --graph-gap, set in app.css with the page's padding, is the page's one spacing. It is the
- * margin on every side, the gap between the chart and the controls beside it, and the gap
- * between rows and columns of those controls, and the range bar's height takes it in too.
+ * --page-gap, the site's page margin (app.css), is this page's one spacing as well: the gap
+ * between the chart and the controls beside it, and between the rows and columns of those
+ * controls. The range bar's height takes it in too.
  */
 .graph-layout {
     display: flex;
     align-items: flex-start;
-    gap: var(--graph-gap);
+    gap: var(--page-gap);
     flex-wrap: wrap;
 }
 
@@ -33,8 +33,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 10px;
-    margin-top: calc(-1 * var(--graph-gap));
-    min-height: calc(1.8125rem + 2px + 2 * var(--graph-gap));
+    margin-top: calc(-1 * var(--page-gap));
+    min-height: calc(1.8125rem + 2px + 2 * var(--page-gap));
     padding: 0 2px;
     font-size: 0.875rem;
 }
@@ -56,7 +56,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--graph-gap);
+    gap: var(--page-gap);
     flex: 0 0 auto;
 }
 
@@ -69,7 +69,7 @@
 .view-tools {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: var(--graph-gap);
+    gap: var(--page-gap);
     align-items: center;
 }
 

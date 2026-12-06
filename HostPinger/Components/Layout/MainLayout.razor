@@ -8,7 +8,7 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
+        <div class="top-row">
             @if (Opening.IsOpen)
             {
                 <LockStatus />
@@ -16,7 +16,7 @@
             <ThemeToggle />
         </div>
 
-        <article class="content px-4">
+        <article class="content">
             <DatabaseNotice />
             @if (Opening.IsOpen)
             {
