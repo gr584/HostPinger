@@ -1,4 +1,6 @@
+/* The gap between the rows of controls beside the chart, which the range bar's height takes in too. */
 .graph-layout {
+    --settings-gap: 12px;
     display: flex;
     align-items: flex-start;
     gap: 16px;
@@ -14,11 +16,14 @@
  * Sits above the chart and says what is on screen: its width, then the range in absolute local
  * time. Drawn up over the page's top padding (.content in app.css) and that much taller, so the
  * line is centred in the whole gap between the top bar and the chart rather than in the part of
- * it below the padding, while the chart stays where it was. The height is fixed so that the line
- * changing length cannot shift the chart below it: the chart's own script has already resolved
- * that card's height against the bottom of the viewport, and it does not recompute for a reflow
- * above it. The text is the size of the small buttons beside the chart, Bootstrap's .btn-sm, in
- * rem as theirs is so the two stay matched at any browser font size.
+ * it below the padding. Below the padding it is as tall as the first row of controls beside it,
+ * Live and Resume live, and the gap under that row, so that the chart's top edge is level with
+ * the top of the second row, Zoom's. Those are Bootstrap's small buttons, .btn-sm: a line of
+ * 0.875rem text at line-height 1.5, 0.25rem of padding above and below and a 1px border, which
+ * comes to 1.8125rem + 2px. Kept in rem as theirs is, the two stay level at any browser font size.
+ * The height is fixed so that the line changing length cannot shift the chart below it: the
+ * chart's own script has already resolved that card's height against the bottom of the
+ * viewport, and it does not recompute for a reflow above it. The text is the size of the buttons'.
  */
 .range-bar {
     display: flex;
@@ -26,7 +31,7 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     margin-top: -1.1rem;
-    min-height: calc(40px + 1.1rem);
+    min-height: calc(1.8125rem + 2px + var(--settings-gap) + 1.1rem);
     padding: 0 2px;
     font-size: 0.875rem;
 }
@@ -48,20 +53,20 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: var(--settings-gap);
     flex: 0 0 auto;
 }
 
 /*
  * Two rows above the time windows: whether the chart is following the clock, with Resume live
  * beside it, and what a drag on the chart does, with Zoom out beside it. A grid, so that each
- * column's two are the same width, and the gap between the columns is the column's 12px gap
- * between rows.
+ * column's two are the same width, and the gap between the columns is the column's gap between
+ * rows.
  */
 .view-tools {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 12px;
+    gap: var(--settings-gap);
     align-items: center;
 }
 
