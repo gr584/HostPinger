@@ -20,7 +20,10 @@
 <h1 class="visually-hidden">Hosts</h1>
 
 <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-    <span class="text-muted">
+    @* Its sentences come from separate blocks, so the space before each one after the first is
+       written as @(" "): the compiler drops whitespace that stands alone at the start of a block
+       or an element, which left "outage.Unlock" and "outage.A restore" run together. *@
+    <span class="text-muted hosts-hint">
         @if (_rows.Count == 0)
         {
             @(CanChange ? "No hosts yet — add one to start monitoring." : "No hosts yet.")
@@ -32,13 +35,13 @@
         @if (!_isUnlocked)
         {
             @* A button rather than a link: the overlay belongs to the layout, and this asks for it. *@
-            <text> <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
-                          @onclick="() => Prompt.Request()">Unlock</button> to add, edit or pause hosts.</text>
+            @(" ")<button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                          @onclick="() => Prompt.Request()">Unlock</button><text> to add, edit or pause hosts.</text>
         }
         @if (_underWay is { } underWay)
         {
             @* Said here as well as in the top row, beside the controls it has taken away. *@
-            <span class="lockout-notice"> @ChangeLockout.Describe(underWay), so hosts cannot be changed until it has finished.</span>
+            @(" ")<span class="lockout-notice">@ChangeLockout.Describe(underWay), so hosts cannot be changed until it has finished.</span>
         }
     </span>
     @* flex-shrink-0 so a narrow window wraps the hint rather than squashing the button. *@

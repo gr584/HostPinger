@@ -56,6 +56,22 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// The hint's sentences are drawn by separate blocks, and the space between two of them
+        /// was dropped by the compiler: the tests run locked, so the hint ends with its Unlock
+        /// button, which read "outage.Unlock". The whole text is compared, so a lost space fails.
+        /// </summary>
+        [Test]
+        public async Task Hint_SpacesTheUnlockButtonFromTheSentenceBeforeIt()
+        {
+            await SeedAsync();
+            await GoAsync();
+
+            await Assertions.Expect(Page.Locator(".hosts-hint")).ToHaveTextAsync(
+                "Click a host to open its ping graph, or its last downtime to open the graph on that outage."
+                + " Unlock to add, edit or pause hosts.");
+        }
+
+        /// <summary>
         /// A click on a heading sorts the rows the page already has and rewrites the address, rather
         /// than navigating to it: a navigation had the server render the whole page again, a
         /// round trip and a prerender for a re-sort. No request carrying the order goes out.

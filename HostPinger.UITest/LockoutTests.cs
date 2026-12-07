@@ -74,6 +74,10 @@ namespace HostPinger.UITest
             await Assertions.Expect(OtherStatus).ToHaveTextAsync("Restore in progress");
             await Assertions.Expect(Other.Locator(".lockout-notice"))
                 .ToHaveTextAsync("A restore is under way, so hosts cannot be changed until it has finished.");
+            // The notice follows the hint's sentence, with a space between them.
+            await Assertions.Expect(Other.Locator(".hosts-hint")).ToHaveTextAsync(
+                "Click a host to open its ping graph, or its last downtime to open the graph on that outage."
+                + " A restore is under way, so hosts cannot be changed until it has finished.");
             await Assertions.Expect(OtherButton("Add host")).ToHaveCountAsync(0);
             await Assertions.Expect(OtherRow(HeldName).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
             await Assertions.Expect(OtherRow(HeldName).GetByRole(AriaRole.Switch)).ToBeDisabledAsync();
