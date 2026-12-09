@@ -72,6 +72,36 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// A locked page greys its Edit buttons out rather than leaving them out, and one pressed
+        /// anyway goes nowhere: Bootstrap takes the pointer away from a disabled button, so without
+        /// the page giving it back the click fell through to the row and opened the graph. The
+        /// circuit is live first, or nothing would have answered the click either way, and the
+        /// page is given a round trip before it is checked, as nothing on screen marks a click
+        /// that did nothing.
+        /// </summary>
+        [Test]
+        public async Task Locked_GreysEditOutAndAPressOnItStaysOnThePage()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await LiveAsync();
+            await PasswordBox.PressAsync("Escape");
+            await Assertions.Expect(Overlay).ToBeHiddenAsync();
+
+            var edit = Page.Locator(".host-row", new PageLocatorOptions { HasText = Seeded[0].Name })
+                .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Edit", Exact = true });
+            await Assertions.Expect(edit).ToBeDisabledAsync();
+            await Assertions.Expect(edit).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
+            await Assertions.Expect(edit).ToHaveAttributeAsync("title", "Unlock to edit hosts");
+
+            await edit.ClickAsync(new LocatorClickOptions { Force = true });
+            await Page.WaitForTimeoutAsync(1000);
+
+            await Assertions.Expect(Page).ToHaveURLAsync($"{BaseUrl}/");
+            await Assertions.Expect(Dialog).ToHaveCountAsync(0);
+        }
+
+        /// <summary>
         /// A click on a heading sorts the rows the page already has and rewrites the address, rather
         /// than navigating to it: a navigation had the server render the whole page again, a
         /// round trip and a prerender for a re-sort. No request carrying the order goes out.

@@ -64,7 +64,7 @@ namespace HostPinger.UITest
         {
             await SeedAsync(HeldName);
             await UnlockOtherAsync();
-            await ClickUntilAsync(OtherRow(HeldName).GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }), OtherDialog);
+            await ClickUntilAsync(OtherEdit, OtherDialog);
             await Other.Locator("#host-name").FillAsync("typed and thrown away");
             await UnlockedConfigurationPageAsync();
 
@@ -79,7 +79,9 @@ namespace HostPinger.UITest
                 "Click a host to open its ping graph, or its last downtime to open the graph on that outage."
                 + " A restore is under way, so hosts cannot be changed until it has finished.");
             await Assertions.Expect(OtherButton("Add host")).ToHaveCountAsync(0);
-            await Assertions.Expect(OtherRow(HeldName).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
+            await Assertions.Expect(OtherEdit).ToBeDisabledAsync();
+            await Assertions.Expect(OtherEdit).ToHaveAttributeAsync(
+                "title", "A restore is under way, so nothing can be changed until it has finished");
             await Assertions.Expect(OtherRow(HeldName).GetByRole(AriaRole.Switch)).ToBeDisabledAsync();
             await Assertions.Expect(OtherButton("Unlocked")).ToHaveCountAsync(0);
 
@@ -94,6 +96,7 @@ namespace HostPinger.UITest
             await Assertions.Expect(OtherButton("Unlocked")).ToBeVisibleAsync();
             await Assertions.Expect(OtherButton("Add host")).ToBeVisibleAsync();
             await Assertions.Expect(OtherRow(HeldName).GetByRole(AriaRole.Switch)).ToBeEnabledAsync();
+            await Assertions.Expect(OtherEdit).ToBeEnabledAsync();
             await Assertions.Expect(Other.Locator(".lockout-notice")).ToHaveCountAsync(0);
             await Assertions.Expect(OtherRow(HeldName)).ToContainTextAsync(HeldName);
             await Assertions.Expect(Other.GetByText("typed and thrown away")).ToHaveCountAsync(0);
@@ -217,6 +220,8 @@ namespace HostPinger.UITest
 
         private ILocator OtherButton(string name) =>
             Other.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = name, Exact = true });
+
+        private ILocator OtherEdit => OtherRow(HeldName).GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true });
 
         private ILocator OtherRow(string text) => Other.Locator(".host-row", new PageLocatorOptions { HasText = text });
 

@@ -171,10 +171,15 @@
                             </div>
                         </td>
                         <td class="actions">
-                            @if (CanChange)
-                            {
-                                <button class="btn btn-sm btn-outline-primary" @onclick="() => BeginEdit(row.Host)" @onclick:stopPropagation>Edit</button>
-                            }
+                            @*
+                                Greyed out rather than left out while nothing can be changed, as the switch is:
+                                the row keeps its shape, and the title says what would bring the button back.
+                                Grey as the top row's Locked button is, rather than a faded blue that still
+                                reads as something to press.
+                            *@
+                            <button class="btn btn-sm @(CanChange ? "btn-outline-primary" : "btn-outline-secondary")"
+                                    disabled="@(!CanChange)" title="@EditTitle"
+                                    @onclick="() => BeginEdit(row.Host)" @onclick:stopPropagation>Edit</button>
                         </td>
                     </tr>
                 }
@@ -484,7 +489,7 @@
 
     /// <summary>
     /// Whether the controls that change hosts are offered: to an unlocked browser, while no backup
-    /// or restore is under way. A courtesy to the reader, as hiding them from a locked browser is:
+    /// or restore is under way. A courtesy to the reader, as hiding or greying them out is:
     /// what decides whether anything is written is asked again in every handler, and by the store.
     /// </summary>
     private bool CanChange => _isUnlocked && _underWay is null;
@@ -800,6 +805,11 @@
         : _isUnlocked
             ? isEnabled ? "Pause monitoring" : "Resume monitoring"
             : "Unlock to pause or resume monitoring";
+
+    /// <summary>Only the greyed-out button has something to explain; the live one says what it does.</summary>
+    private string? EditTitle => _underWay is { } underWay
+        ? $"{ChangeLockout.Describe(underWay)}, so nothing can be changed until it has finished"
+        : _isUnlocked ? null : "Unlock to edit hosts";
 
     private static string RelativeTime(DateTime timestampUtc)
     {
