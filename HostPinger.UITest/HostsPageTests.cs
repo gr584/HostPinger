@@ -73,7 +73,7 @@ namespace HostPinger.UITest
 
         /// <summary>
         /// A locked page greys its Edit buttons out rather than leaving them out, and one pressed
-        /// anyway goes nowhere: Bootstrap takes the pointer away from a disabled button, so without
+        /// anyway neither looks pressed nor goes anywhere: Bootstrap takes the pointer away from a disabled button, so without
         /// the page giving it back the click fell through to the row and opened the graph. The
         /// circuit is live first, or nothing would have answered the click either way, and the
         /// page is given a round trip before it is checked, as nothing on screen marks a click
@@ -93,6 +93,15 @@ namespace HostPinger.UITest
             await Assertions.Expect(edit).ToBeDisabledAsync();
             await Assertions.Expect(edit).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
             await Assertions.Expect(edit).ToHaveAttributeAsync("title", "Unlock to edit hosts");
+
+            // Held down past Bootstrap's 0.15s transition, it still looks as it does at rest:
+            // its pressed style outranks the disabled one, and filled the button in.
+            await edit.HoverAsync(new LocatorHoverOptions { Force = true });
+            await Page.Mouse.DownAsync();
+            await Page.WaitForTimeoutAsync(300);
+            Assert.That(await edit.EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"),
+                Is.EqualTo("rgba(0, 0, 0, 0)"), "a press fills the greyed-out button in");
+            await Page.Mouse.UpAsync();
 
             await edit.ClickAsync(new LocatorClickOptions { Force = true });
             await Page.WaitForTimeoutAsync(1000);

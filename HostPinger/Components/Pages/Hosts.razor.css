@@ -114,6 +114,17 @@
 }
 
 /*
+ * Taking the pointer, the button can be pressed, and Bootstrap's pressed style outranks its
+ * disabled one, so a press filled the greyed-out Edit in and faded it back out. Pressed, it now
+ * looks as it does at rest.
+ */
+.host-table td.actions .btn:disabled:active {
+    color: var(--bs-btn-disabled-color);
+    background-color: var(--bs-btn-disabled-bg);
+    border-color: var(--bs-btn-disabled-border-color);
+}
+
+/*
  * The pause switch, greyed out the same way: Bootstrap takes the pointer from it too, which hid
  * the title that says why it cannot be moved, and draws a switched-on one in a faded blue that
  * still reads as live. It is the grey of the Edit button beside it and the top row's Locked
