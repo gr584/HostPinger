@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HostPinger.Core.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -186,6 +187,8 @@ namespace HostPinger.UITest
 
             await ClickUntilAsync(Button(Row(name), "Edit"), Dialog);
             await Button(Dialog, "Delete").ClickAsync();
+            // Outlined in red, as every other button is outlined; the words say it is final.
+            await Assertions.Expect(Button(Dialog, "Confirm delete")).ToHaveClassAsync(new Regex(@"\bbtn-outline-danger\b"));
             await Button(Dialog, "Confirm delete").ClickAsync();
 
             await Assertions.Expect(Dialog).ToBeHiddenAsync();

@@ -414,16 +414,16 @@
                                     so that goes straight to the input rather than by way of the circuit.
                                 *@
                                 <button type="button" class="btn btn-outline-primary btn-sm" @ref="_chooseFile"
-                                        onclick="document.getElementById('restore-file').click()">Choose file…</button>
+                                        onclick="document.getElementById('restore-file').click()">Choose file</button>
                                 break;
                             case Confirming.RestoreBackupPassword:
-                                <button type="submit" class="btn btn-danger btn-sm">Restore</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Restore</button>
                                 break;
                             case Confirming.Restored:
                                 <button type="button" class="btn btn-outline-primary btn-sm" @onclick="CloseDialog">Close</button>
                                 break;
                             case Confirming.Restore:
-                                <button type="button" class="btn btn-danger btn-sm" disabled>Restoring…</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" disabled>Restoring…</button>
                                 break;
                         }
                     </div>

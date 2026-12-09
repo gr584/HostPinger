@@ -279,7 +279,7 @@ namespace HostPinger.UITest
                 await Button(Dialog, "Continue").ClickAsync();
                 await Assertions.Expect(Dialog.GetByText("That is not the current password.")).ToBeVisibleAsync();
                 await Assertions.Expect(CurrentPassword).ToHaveValueAsync(string.Empty);
-                await Assertions.Expect(Button(Dialog, "Choose file…")).ToHaveCountAsync(0);
+                await Assertions.Expect(Button(Dialog, "Choose file")).ToHaveCountAsync(0);
 
                 await CurrentPassword.FillAsync(WebApp.Password);
                 await Button(Dialog, "Continue").ClickAsync();
@@ -433,7 +433,7 @@ namespace HostPinger.UITest
                 await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await CurrentPassword.FillAsync(WebApp.Password);
                 await Button(Dialog, "Continue").ClickAsync();
-                await Assertions.Expect(Button(Dialog, "Choose file…")).ToBeVisibleAsync();
+                await Assertions.Expect(Button(Dialog, "Choose file")).ToBeVisibleAsync();
                 if (leavingBy == "Download backup")
                 {
                     await Button(leavingBy).FocusAsync();
@@ -639,6 +639,7 @@ namespace HostPinger.UITest
                 await WatchProgressAsync();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await Assertions.Expect(BackupPassword).ToBeFocusedAsync();
+                await Assertions.Expect(Button(Dialog, "Restore")).ToHaveClassAsync(new Regex(@"\bbtn-outline-danger\b"));
 
                 await Button(Dialog, "Restore").ClickAsync();
                 await Assertions.Expect(Dialog.GetByText("Enter the backup's password.")).ToBeVisibleAsync();
@@ -797,7 +798,7 @@ namespace HostPinger.UITest
                 await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await CurrentPassword.FillAsync(WebApp.Password);
                 await CurrentPassword.PressAsync("Enter");
-                await Assertions.Expect(Button(Dialog, "Choose file…")).ToBeFocusedAsync();
+                await Assertions.Expect(Button(Dialog, "Choose file")).ToBeFocusedAsync();
 
                 var chooser = await Page.RunAndWaitForFileChooserAsync(() => Page.Keyboard.PressAsync("Enter"));
                 await chooser.SetFilesAsync(uploadPath);
@@ -1197,7 +1198,7 @@ namespace HostPinger.UITest
         /// </summary>
         private async Task ChooseTheBackupAsync(string path)
         {
-            var chooser = await Page.RunAndWaitForFileChooserAsync(() => Button(Dialog, "Choose file…").ClickAsync());
+            var chooser = await Page.RunAndWaitForFileChooserAsync(() => Button(Dialog, "Choose file").ClickAsync());
             await chooser.SetFilesAsync(path);
         }
 

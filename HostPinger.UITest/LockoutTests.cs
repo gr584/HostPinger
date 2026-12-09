@@ -187,7 +187,7 @@ namespace HostPinger.UITest
                 SqliteConnection.ClearAllPools();
                 await Page.Locator("#backup-current-password").FillAsync(WebApp.Password);
                 await Button(Dialog, "Continue").ClickAsync();
-                var chooser = await Page.RunAndWaitForFileChooserAsync(() => Button(Dialog, "Choose file…").ClickAsync());
+                var chooser = await Page.RunAndWaitForFileChooserAsync(() => Button(Dialog, "Choose file").ClickAsync());
                 await chooser.SetFilesAsync(backup);
                 await Page.Locator("#backup-password").FillAsync(WebApp.Password);
                 await Button(Dialog, "Restore").ClickAsync();
