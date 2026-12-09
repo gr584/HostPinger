@@ -5,3 +5,27 @@
 .theme-toggle {
     flex: none;
 }
+
+/*
+ * The picker looks and behaves like the graph page's drag mode buttons: the chosen theme outlined
+ * in blue among grey outlines rather than filled in grey, and a hovered one filled in its own
+ * colour. The labels are radios' rather than buttons a component re-renders, so the colours
+ * follow :checked instead of a class. Bootstrap draws a checked label in the active colours, so
+ * those are btn-outline-primary's resting ones, and its hover colours btn-outline-primary's. It
+ * leaves a radio's label as it is under the pointer, so the hover rule puts that back. Its button
+ * group already raises the checked label, so the blue edge is not covered by the next one's grey.
+ */
+.theme-toggle .btn-check:checked + .btn {
+    --bs-btn-active-color: var(--bs-primary);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: var(--bs-primary);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--bs-primary);
+}
+
+.theme-toggle .btn-check + .btn:hover {
+    color: var(--bs-btn-hover-color);
+    background-color: var(--bs-btn-hover-bg);
+    border-color: var(--bs-btn-hover-border-color);
+}
