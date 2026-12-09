@@ -102,6 +102,39 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// The pause switch is greyed out the same way: grey rather than a faded blue while it is
+        /// on, and taking the pointer, so that its title, which says what would free it, shows. A
+        /// switch that does not take the pointer leaves the cell under it as what the pointer
+        /// finds there, which is how the test tells. A press on it moves nothing.
+        /// </summary>
+        [Test]
+        public async Task Locked_GreysThePauseSwitchOutAndAPressOnItMovesNothing()
+        {
+            await SeedAsync();
+            await GoAsync();
+            await LiveAsync();
+            await PasswordBox.PressAsync("Escape");
+            await Assertions.Expect(Overlay).ToBeHiddenAsync();
+
+            var toggle = Page.Locator(".host-row", new PageLocatorOptions { HasText = Seeded[0].Name })
+                .GetByRole(AriaRole.Switch);
+            await Assertions.Expect(toggle).ToBeDisabledAsync();
+            await Assertions.Expect(toggle).ToBeCheckedAsync();
+            await Assertions.Expect(toggle).ToHaveAttributeAsync("title", "Unlock to pause or resume monitoring");
+            await Assertions.Expect(toggle).ToHaveCSSAsync("background-color", "rgb(108, 117, 125)");
+            Assert.That(await toggle.EvaluateAsync<bool>(
+                @"e => { const r = e.getBoundingClientRect();
+                         return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }"),
+                Is.True, "the switch does not take the pointer, so its title never shows");
+
+            await toggle.ClickAsync(new LocatorClickOptions { Force = true });
+            await Page.WaitForTimeoutAsync(1000);
+
+            await Assertions.Expect(toggle).ToBeCheckedAsync();
+            await Assertions.Expect(Page).ToHaveURLAsync($"{BaseUrl}/");
+        }
+
+        /// <summary>
         /// A click on a heading sorts the rows the page already has and rewrites the address, rather
         /// than navigating to it: a navigation had the server render the whole page again, a
         /// round trip and a prerender for a re-sort. No request carrying the order goes out.
