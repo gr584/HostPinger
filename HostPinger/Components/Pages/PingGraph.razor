@@ -49,7 +49,8 @@ else
                 <span class="btn btn-sm live-state @(IsPaused ? "btn-warning" : "bg-body-secondary text-body-secondary")">
                     @(IsPaused ? "Paused" : "Live")
                 </span>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="Follow the clock again"
+                @* Blue while there is something to press it for, grey while there is not. *@
+                <button type="button" class="btn btn-sm @Tone(IsPaused)" title="Follow the clock again"
                         disabled="@(!IsPaused)" @onclick="ResumeLiveAsync">
                     Resume live
                 </button>
@@ -61,8 +62,8 @@ else
                                 @onclick="() => _dragMode = mode">@label</button>
                     }
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="Show twice as much time"
-                        disabled="@(ZoomedOut(DateTime.UtcNow) == Showing)" @onclick="ZoomOutAsync">
+                <button type="button" class="btn btn-sm @Tone(CanZoomOut)" title="Show twice as much time"
+                        disabled="@(!CanZoomOut)" @onclick="ZoomOutAsync">
                     Zoom out
                 </button>
             </div>
@@ -751,6 +752,14 @@ else
     /// draws, which is what disables the button.
     /// </summary>
     private GraphOpening ZoomedOut(DateTime nowUtc) => Showing.Zoom(2, nowUtc);
+
+    private bool CanZoomOut => ZoomedOut(DateTime.UtcNow) != Showing;
+
+    /// <summary>
+    /// Resume live's and Zoom out's colour: the blue of a button there is something to press for,
+    /// or the grey of the buttons beside them while there is not.
+    /// </summary>
+    private static string Tone(bool canPress) => canPress ? "btn-outline-primary" : "btn-outline-secondary";
 
     /// <summary>Zooms out, leaving the drag mode as it is.</summary>
     private Task ZoomOutAsync() => ShowAsync(ZoomedOut(DateTime.UtcNow));

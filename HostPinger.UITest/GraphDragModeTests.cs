@@ -183,6 +183,36 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// Resume live and Zoom out are blue while they can be pressed and grey while they cannot:
+        /// a live chart at the widest the graph draws has nothing to resume and nothing wider to
+        /// show, and a paused two-hour period has both.
+        /// </summary>
+        [Test]
+        public async Task ViewTools_AreBlueOnlyWhileTheyCanBePressed()
+        {
+            var hostId = await SeedAsync();
+            var resume = Button("Resume live");
+            var zoomOut = Button("Zoom out");
+            var blue = new Regex(@"\bbtn-outline-primary\b");
+            var grey = new Regex(@"\bbtn-outline-secondary\b");
+
+            await GoLiveAsync($"/graph/{hostId}?window={(int)TimeSpan.FromDays(365).TotalSeconds}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Live");
+            await Assertions.Expect(resume).ToBeDisabledAsync();
+            await Assertions.Expect(zoomOut).ToBeDisabledAsync();
+            await Assertions.Expect(resume).ToHaveClassAsync(grey);
+            await Assertions.Expect(zoomOut).ToHaveClassAsync(grey);
+
+            var end = WholeSeconds(DateTime.UtcNow).AddDays(-1);
+            await GoLiveAsync($"/graph/{hostId}?{Query(end.AddHours(-2), end)}");
+            await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
+            await Assertions.Expect(resume).ToBeEnabledAsync();
+            await Assertions.Expect(zoomOut).ToBeEnabledAsync();
+            await Assertions.Expect(resume).ToHaveClassAsync(blue);
+            await Assertions.Expect(zoomOut).ToHaveClassAsync(blue);
+        }
+
+        /// <summary>
         /// Resume live keeps the width of the range on screen: a two-hour period resumes as the
         /// last two hours, not as the hour the page would have opened on.
         /// </summary>
