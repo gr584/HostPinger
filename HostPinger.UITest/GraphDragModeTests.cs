@@ -31,6 +31,28 @@ namespace HostPinger.UITest
         private ILocator NoData => Page.Locator(".range-empty");
 
         /// <summary>
+        /// A mouse press leaves no focus ring behind: it stayed round the button pressed, and read
+        /// as a second way of showing which drag mode was chosen. Reached from the keyboard, the
+        /// button still has one, or a keyboard user would not know where they were.
+        /// </summary>
+        [Test]
+        public async Task DragMode_PressedWithTheMouseHasNoFocusRing()
+        {
+            var hostId = await SeedAsync();
+            await GoLiveAsync($"/graph/{hostId}?window=3600");
+
+            await Button("Move").ClickAsync();
+            await Assertions.Expect(Button("Move")).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(Button("Move")).ToBeFocusedAsync();
+            await Page.Mouse.MoveAsync(0, 0);
+            await Assertions.Expect(Button("Move")).ToHaveCSSAsync("box-shadow", "none");
+
+            await Page.Keyboard.PressAsync("Shift+Tab");
+            await Assertions.Expect(Button("Zoom")).ToBeFocusedAsync();
+            await Assertions.Expect(Button("Zoom")).ToHaveCSSAsync("box-shadow", new Regex(@"rgb\(37, 140, 251\)"));
+        }
+
+        /// <summary>
         /// Zoom out doubles a live chart and leaves it live, and leaves the drag mode alone: a
         /// reader who chose Move is still moving afterwards.
         /// </summary>
