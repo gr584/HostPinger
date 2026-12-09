@@ -56,7 +56,7 @@ else
                 <div class="btn-group" role="group" aria-label="What dragging across the chart does">
                     @foreach (var (mode, label, title) in DragModes)
                     {
-                        <button type="button" class="btn btn-sm @(_dragMode == mode ? "btn-primary" : "btn-outline-secondary")"
+                        <button type="button" class="btn btn-sm @(_dragMode == mode ? "btn-outline-primary" : "btn-outline-secondary")"
                                 aria-pressed="@(_dragMode == mode ? "true" : "false")" title="@title"
                                 @onclick="() => _dragMode = mode">@label</button>
                     }
@@ -71,7 +71,7 @@ else
                 @foreach (var window in Windows)
                 {
                     <button type="button"
-                            class="btn btn-sm @(window.Span == ShowingWidth ? "btn-primary" : "btn-outline-secondary")"
+                            class="btn btn-sm @(window.Span == ShowingWidth ? "btn-outline-primary" : "btn-outline-secondary")"
                             @onclick="() => SetWindowAsync(window.Span)">@window.Label</button>
                 }
             </div>

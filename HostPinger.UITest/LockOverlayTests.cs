@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace HostPinger.UITest
@@ -183,11 +184,14 @@ namespace HostPinger.UITest
             await GoAsync();
 
             await Assertions.Expect(Button("Add host")).ToBeHiddenAsync();
+            // The top row's button is blue locked or not: it can always be pressed.
+            await Assertions.Expect(Button("Locked")).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
 
             await OpenOverlayAsync();
             await SubmitPasswordAsync(WebApp.Password);
 
             await Assertions.Expect(Button("Add host")).ToBeVisibleAsync();
+            await Assertions.Expect(Button("Unlocked")).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
         }
     }
 }

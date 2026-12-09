@@ -480,8 +480,8 @@ namespace HostPinger.UITest
             await Assertions.Expect(pingerSave).ToBeDisabledAsync();
             await Assertions.Expect(download).ToBeDisabledAsync();
             await Assertions.Expect(restore).ToBeDisabledAsync();
-            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-secondary\b"));
-            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-secondary\b"));
+            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
+            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
             await Assertions.Expect(download).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
             await Assertions.Expect(restore).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
 
@@ -489,8 +489,8 @@ namespace HostPinger.UITest
 
             await Assertions.Expect(databaseSave).ToBeEnabledAsync();
             await Assertions.Expect(pingerSave).ToBeDisabledAsync();
-            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
-            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
+            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
+            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
             await Assertions.Expect(download).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
             await Assertions.Expect(restore).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
         }

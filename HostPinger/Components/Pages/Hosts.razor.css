@@ -127,9 +127,9 @@
 /*
  * The pause switch, greyed out the same way: Bootstrap takes the pointer from it too, which hid
  * the title that says why it cannot be moved, and draws a switched-on one in a faded blue that
- * still reads as live. It is the grey of the Edit button beside it and the top row's Locked
- * button. A click on it moves nothing, as the switch is disabled, and the cell's stopPropagation
- * keeps it from opening the graph, as it already did for a click beside the switch.
+ * still reads as live. It is the grey of the Edit button beside it. A click on it moves nothing,
+ * as the switch is disabled, and the cell's stopPropagation keeps it from opening the graph, as it
+ * already did for a click beside the switch.
  */
 .host-table .form-check-input:disabled {
     pointer-events: auto;

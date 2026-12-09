@@ -18,12 +18,12 @@
                 @if (!Gate.IsPasswordSet)
                 {
                     <p>No password is set, so there is nothing to lock.</p>
-                    <a class="btn btn-primary btn-sm" href="password">Set a password</a>
+                    <a class="btn btn-outline-primary btn-sm" href="password">Set a password</a>
                 }
                 else if (!Gate.IsUnlocked(HttpContext?.User))
                 {
                     <p>This browser is already locked.</p>
-                    <a class="btn btn-primary btn-sm" href="/">Back to hosts</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/">Back to hosts</a>
                 }
                 else
                 {
@@ -35,7 +35,7 @@
                     <form method="post" @formname="@LockFormNames.LockHandler" @onsubmit="SubmitAsync">
                         <AntiforgeryToken />
                         <p>Changing hosts or settings from this browser will need the password again.</p>
-                        <button type="submit" class="btn btn-primary btn-sm">Lock</button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Lock</button>
                         <a class="btn btn-outline-secondary btn-sm" href="/">Cancel</a>
                     </form>
                 }

@@ -36,7 +36,8 @@
 }
 else if (Gate.IsPasswordSet)
 {
-    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Open"
+    @* Blue either way, as the Configuration page's backup buttons are: it can always be pressed. *@
+    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Open"
             title="@(_isUnlocked ? "Lock this browser" : "Unlock to make changes")">
         @(_isUnlocked ? "Unlocked" : "Locked")
     </button>
@@ -74,7 +75,7 @@ else
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="Close">Cancel</button>
-                            <button type="submit" class="btn btn-primary btn-sm">Lock</button>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Lock</button>
                         </div>
                     </form>
                 }
@@ -110,7 +111,7 @@ else
                                 the end. Disabling it also stops Enter submitting the form, which is
                                 what makes the two agree.
                             *@
-                            <button type="submit" class="btn btn-primary btn-sm" disabled="@IsWaiting">Unlock</button>
+                            <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@IsWaiting">Unlock</button>
                         </div>
                     </form>
                 }

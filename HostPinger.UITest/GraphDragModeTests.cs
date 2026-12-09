@@ -199,7 +199,16 @@ namespace HostPinger.UITest
             await Assertions.Expect(Times).ToHaveTextAsync(TimesToTheMinute(start.AddMinutes(30), end.AddMinutes(-30)));
             await Assertions.Expect(Width).ToHaveTextAsync("1 h:");
             await Assertions.Expect(Badge).ToHaveTextAsync("Paused");
-            await Assertions.Expect(Button("1 h")).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
+            await Assertions.Expect(Button("1 h")).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
+            // Its blue outline is whole: the group overlaps borders by a pixel, and 6 h's grey left
+            // edge, drawn after it, lay over its right one until the chosen button was raised.
+            // Bootstrap raises a hovered or focused button by itself, so the click's are taken away.
+            await Page.Mouse.MoveAsync(0, 0);
+            await Button("1 h").BlurAsync();
+            Assert.That(await Button("1 h").EvaluateAsync<bool>(
+                @"e => { const r = e.getBoundingClientRect();
+                         return document.elementFromPoint(r.right - 0.5, r.top + r.height / 2) === e; }"),
+                Is.True, "the next button covers the chosen one's right edge");
         }
 
         /// <summary>

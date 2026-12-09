@@ -47,7 +47,7 @@
     @* flex-shrink-0 so a narrow window wraps the hint rather than squashing the button. *@
     @if (CanChange)
     {
-        <button class="btn btn-primary btn-sm flex-shrink-0" @onclick="BeginAdd">Add host</button>
+        <button class="btn btn-outline-primary btn-sm flex-shrink-0" @onclick="BeginAdd">Add host</button>
     }
 </div>
 
@@ -174,8 +174,7 @@
                             @*
                                 Greyed out rather than left out while nothing can be changed, as the switch is:
                                 the row keeps its shape, and the title says what would bring the button back.
-                                Grey as the top row's Locked button is, rather than a faded blue that still
-                                reads as something to press.
+                                Grey rather than a faded blue that still reads as something to press.
                             *@
                             <button class="btn btn-sm @(CanChange ? "btn-outline-primary" : "btn-outline-secondary")"
                                     disabled="@(!CanChange)" title="@EditTitle"
@@ -260,7 +259,7 @@
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@_isChanging" @onclick="CloseForm">Cancel</button>
-                                <button type="submit" class="btn btn-primary btn-sm" disabled="@_isChanging">@(_form.Id is null ? "Add host" : "Save changes")</button>
+                                <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@_isChanging">@(_form.Id is null ? "Add host" : "Save changes")</button>
                             </div>
                         }
                     </div>

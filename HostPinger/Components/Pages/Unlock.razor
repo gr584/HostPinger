@@ -31,12 +31,12 @@
                 {
                     <p>No password is set, so nothing is locked: anyone who can reach HostPinger can
                        add, edit and remove hosts and change every setting.</p>
-                    <a class="btn btn-primary btn-sm" href="password">Set a password</a>
+                    <a class="btn btn-outline-primary btn-sm" href="password">Set a password</a>
                 }
                 else if (Gate.IsUnlocked(HttpContext?.User))
                 {
                     <p>This browser is already unlocked.</p>
-                    <a class="btn btn-primary btn-sm" href="@ReturnHref">Continue</a>
+                    <a class="btn btn-outline-primary btn-sm" href="@ReturnHref">Continue</a>
                 }
                 else
                 {
@@ -56,7 +56,7 @@
                             *@
                             <input id="password" type="password" name="@LockFormNames.Password"
                                    class="form-control" autocomplete="current-password" />
-                            <button type="submit" class="btn btn-primary">Unlock</button>
+                            <button type="submit" class="btn btn-outline-primary">Unlock</button>
                         </div>
                         <div class="form-text">
                             Unlocks adding, editing and removing hosts, pausing them, and changing

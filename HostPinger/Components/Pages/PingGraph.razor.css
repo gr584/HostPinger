@@ -134,3 +134,12 @@
     margin-right: 6px;
     vertical-align: -1px;
 }
+
+/*
+ * The chosen drag mode and time window are outlined in blue among grey outlines. A button group
+ * overlaps its buttons' borders by a pixel, the later one on top, so the chosen one is raised over
+ * its neighbours, or the next button's grey edge would cover the right side of its blue one.
+ */
+.btn-group > .btn-outline-primary {
+    z-index: 1;
+}

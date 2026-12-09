@@ -75,7 +75,7 @@
                         <InputNumber id="max-db-size" class="form-control" disabled="@(!CanChange)"
                                      @bind-Value="_databaseForm.MaxDatabaseSizeMb" />
                         <span class="input-group-text">MB</span>
-                        <button type="submit" class="btn @Tone("btn-primary", "btn-secondary")" disabled="@(!CanChange)">Save</button>
+                        <button type="submit" class="btn @Tone("btn-outline-primary", "btn-outline-secondary")" disabled="@(!CanChange)">Save</button>
                     </div>
                     <ValidationMessage For="() => _databaseForm.MaxDatabaseSizeMb" />
                     <div class="form-text">
@@ -169,7 +169,7 @@
                 <h5 class="card-title">Pinger config</h5>
                 <div class="config-actions">
                     <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(!HasPingerChanges)" @onclick="RevertPinger">Cancel</button>
-                    <button type="submit" class="btn @Tone("btn-primary", "btn-secondary") btn-sm" disabled="@(!CanChange || !HasPingerChanges)">Save</button>
+                    <button type="submit" class="btn @Tone("btn-outline-primary", "btn-outline-secondary") btn-sm" disabled="@(!CanChange || !HasPingerChanges)">Save</button>
                 </div>
             </div>
             <dl class="config-list">
@@ -263,7 +263,7 @@
                 No password is set: anyone who can reach HostPinger can add, edit, remove and pause
                 hosts and change every setting on this page.
             </p>
-            <a class="btn btn-primary btn-sm" href="password">Set a password</a>
+            <a class="btn btn-outline-primary btn-sm" href="password">Set a password</a>
         }
     </div>
 </div>
@@ -401,10 +401,10 @@
                         @switch (_confirming)
                         {
                             case Confirming.Download:
-                                <button type="submit" class="btn btn-primary btn-sm" disabled="@IsWaiting">Download</button>
+                                <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@IsWaiting">Download</button>
                                 break;
                             case Confirming.RestorePassword:
-                                <button type="submit" class="btn btn-primary btn-sm" disabled="@IsWaiting">Continue</button>
+                                <button type="submit" class="btn btn-outline-primary btn-sm" disabled="@IsWaiting">Continue</button>
                                 break;
                             case Confirming.RestoreFile:
                                 @*
@@ -413,14 +413,14 @@
                                     cannot reach. The picker only opens from the browser's own click,
                                     so that goes straight to the input rather than by way of the circuit.
                                 *@
-                                <button type="button" class="btn btn-primary btn-sm" @ref="_chooseFile"
+                                <button type="button" class="btn btn-outline-primary btn-sm" @ref="_chooseFile"
                                         onclick="document.getElementById('restore-file').click()">Choose file…</button>
                                 break;
                             case Confirming.RestoreBackupPassword:
                                 <button type="submit" class="btn btn-danger btn-sm">Restore</button>
                                 break;
                             case Confirming.Restored:
-                                <button type="button" class="btn btn-primary btn-sm" @onclick="CloseDialog">Close</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="CloseDialog">Close</button>
                                 break;
                             case Confirming.Restore:
                                 <button type="button" class="btn btn-danger btn-sm" disabled>Restoring…</button>
@@ -590,8 +590,8 @@
     private bool CanChange => _isUnlocked && _underWay is null;
 
     /// <summary>
-    /// A button's colour: grey while this browser is locked, as the Hosts page's controls and the
-    /// top row's Locked button are, so that it does not read as something to press. A button
+    /// A button's colour: grey while this browser is locked, as the Hosts page's controls are,
+    /// so that it does not read as something to press. A button
     /// disabled for any other reason — a backup or restore under way, nothing to save — keeps its
     /// own colour, faded.
     /// </summary>
