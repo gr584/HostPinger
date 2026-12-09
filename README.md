@@ -239,7 +239,7 @@ and saved only when it is.
   memory to hold the file: SQLite reads only a file's first 2 GB the fast way.
 - **One at a time, and nothing else meanwhile** — one backup or restore runs at a time: another
   asked for meanwhile, from any browser, is turned away with what is under way. From the moment
-  **Download backup** or **Restore backup…** is pressed until the snapshot is written or the
+  **Download backup** or **Restore backup** is pressed until the snapshot is written or the
   restore has ended, no browser can change anything: hosts, settings and the password are all
   refused, the dialogs open on the Hosts page are closed, with whatever was typed into them, and
   the top right of every page says which of the two is under way. Monitoring carries on, and

@@ -75,7 +75,7 @@
                         <InputNumber id="max-db-size" class="form-control" disabled="@(!CanChange)"
                                      @bind-Value="_databaseForm.MaxDatabaseSizeMb" />
                         <span class="input-group-text">MB</span>
-                        <button type="submit" class="btn btn-primary" disabled="@(!CanChange)">Save</button>
+                        <button type="submit" class="btn @Tone("btn-primary", "btn-secondary")" disabled="@(!CanChange)">Save</button>
                     </div>
                     <ValidationMessage For="() => _databaseForm.MaxDatabaseSizeMb" />
                     <div class="form-text">
@@ -108,8 +108,14 @@
 
                 <dt>Backup</dt>
                 <dd>
-                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(!CanStart)"
-                            @onclick="RequestDownloadAsync">Download backup</button>
+                    @*
+                        This button and Restore backup's each carry the other's label, hidden, in the
+                        same grid cell as their own, so both come out as wide as the wider label in
+                        whatever font draws them: they sit in different rows, and nothing else ties
+                        their widths together. Hidden from the accessible name as well as the eye.
+                    *@
+                    <button type="button" class="btn @Tone("btn-outline-primary", "btn-outline-secondary") btn-sm backup-button" disabled="@(!CanStart)"
+                            @onclick="RequestDownloadAsync"><span>Download backup</span><span class="backup-button-sizer" aria-hidden="true">Restore backup</span></button>
                     <div class="form-text">
                         A compacted snapshot of the whole database: hosts, history, settings and
                         the password, if one is set, all travel with it. No browser can change
@@ -135,8 +141,8 @@
                         dead with no word of why once the page noticed it was locked.
                     *@
                     <InputFile id="restore-file" @key="_restoreInputKey" OnChange="OnRestoreFileSelected" class="d-none" />
-                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(!CanStart)"
-                            @onclick="RequestRestoreAsync">Restore backup…</button>
+                    <button type="button" class="btn @Tone("btn-outline-primary", "btn-outline-secondary") btn-sm backup-button" disabled="@(!CanStart)"
+                            @onclick="RequestRestoreAsync"><span>Restore backup</span><span class="backup-button-sizer" aria-hidden="true">Download backup</span></button>
                     <div class="form-text">
                         Uploading a backup replaces the current database. No browser can change
                         anything from this button until the restore has ended.
@@ -163,7 +169,7 @@
                 <h5 class="card-title">Pinger config</h5>
                 <div class="config-actions">
                     <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(!HasPingerChanges)" @onclick="RevertPinger">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm" disabled="@(!CanChange || !HasPingerChanges)">Save</button>
+                    <button type="submit" class="btn @Tone("btn-primary", "btn-secondary") btn-sm" disabled="@(!CanChange || !HasPingerChanges)">Save</button>
                 </div>
             </div>
             <dl class="config-list">
@@ -512,7 +518,7 @@
     // file is chosen. Forgotten with the chosen file, so it never carries over to the next restore.
     private bool _restorePasswordGiven;
 
-    // The hold on the lockout while this page has it: from Download backup or Restore backup…
+    // The hold on the lockout while this page has it: from Download backup or Restore backup
     // being pressed, through the overlay's steps that wait for somebody. Handed to the backup or
     // the restore when its work starts, which gives it back when it ends.
     private ChangeLockout.Hold? _hold;
@@ -582,6 +588,14 @@
     /// under way. A courtesy to the reader; the save handlers ask again, and so does the store.
     /// </summary>
     private bool CanChange => _isUnlocked && _underWay is null;
+
+    /// <summary>
+    /// A button's colour: grey while this browser is locked, as the Hosts page's controls and the
+    /// top row's Locked button are, so that it does not read as something to press. A button
+    /// disabled for any other reason — a backup or restore under way, nothing to save — keeps its
+    /// own colour, faded.
+    /// </summary>
+    private string Tone(string unlocked, string locked) => _isUnlocked ? unlocked : locked;
 
     /// <summary>Whether this page has the backup or the restore that is under way.</summary>
     private bool OwnsHold => _hold is not null || _preparation is not null || _restoring is not null;

@@ -53,7 +53,7 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
-        /// Pressing Restore backup… is what holds every other browser out, before anything is
+        /// Pressing Restore backup is what holds every other browser out, before anything is
         /// asked or chosen: the dialog another browser had open is closed, with what was typed
         /// into it, its controls are held back, and both its page and the top row say a restore is
         /// under way. The step the restore waits at says that it closes itself, and when. Leaving
@@ -68,7 +68,7 @@ namespace HostPinger.UITest
             await Other.Locator("#host-name").FillAsync("typed and thrown away");
             await UnlockedConfigurationPageAsync();
 
-            await ClickUntilAsync(Button("Restore backup…"), Overlay);
+            await ClickUntilAsync(Button("Restore backup"), Overlay);
 
             await Assertions.Expect(OtherDialog).ToBeHiddenAsync();
             await Assertions.Expect(OtherStatus).ToHaveTextAsync("Restore in progress");
@@ -120,7 +120,7 @@ namespace HostPinger.UITest
             await Other.Locator("#new-password").FillAsync("set while a restore was under way");
             await Other.Locator("#confirm-password").FillAsync("set while a restore was under way");
             await UnlockedConfigurationPageAsync();
-            await ClickUntilAsync(Button("Restore backup…"), Overlay);
+            await ClickUntilAsync(Button("Restore backup"), Overlay);
 
             await OtherButton("Change password").ClickAsync();
 
@@ -155,7 +155,7 @@ namespace HostPinger.UITest
             await Assertions.Expect(Other.Locator(".lockout-notice")).ToHaveTextAsync(
                 "A backup is under way, so the settings below can be read but not changed until it has finished.");
             await Assertions.Expect(OtherButton("Download backup")).ToBeDisabledAsync();
-            await Assertions.Expect(OtherButton("Restore backup…")).ToBeDisabledAsync();
+            await Assertions.Expect(OtherButton("Restore backup")).ToBeDisabledAsync();
             await Assertions.Expect(Other.Locator("#max-db-size")).ToBeDisabledAsync();
             await Assertions.Expect(Other.Locator("#ping-interval")).ToBeDisabledAsync();
             await Assertions.Expect(Dialog.Locator(".step-left")).ToHaveTextAsync(new Regex(@"^4:\d\d$"));
@@ -183,7 +183,7 @@ namespace HostPinger.UITest
             {
                 await UnlockOtherAsync();
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await Page.Locator("#backup-current-password").FillAsync(WebApp.Password);
                 await Button(Dialog, "Continue").ClickAsync();

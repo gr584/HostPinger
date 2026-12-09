@@ -272,7 +272,7 @@ namespace HostPinger.UITest
                 }
 
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await Assertions.Expect(CurrentPassword).ToBeFocusedAsync();
 
                 await CurrentPassword.FillAsync("not the password");
@@ -357,7 +357,7 @@ namespace HostPinger.UITest
                 await UnlockedConfigurationPageAsync();
 
                 // Chosen the same way, and for the same reasons, as the restore above.
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await WatchProgressAsync();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
@@ -430,7 +430,7 @@ namespace HostPinger.UITest
                 }
 
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await CurrentPassword.FillAsync(WebApp.Password);
                 await Button(Dialog, "Continue").ClickAsync();
                 await Assertions.Expect(Button(Dialog, "Choose file…")).ToBeVisibleAsync();
@@ -462,6 +462,70 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// A locked browser's buttons for changing anything are grey, as the Hosts page's are,
+        /// rather than a faded blue that still reads as something to press; unlocked, they take
+        /// their own colours back, even the pinger's Save, which stays disabled with nothing to save.
+        /// </summary>
+        [Test]
+        public async Task Buttons_AreGreyWhileLocked()
+        {
+            var databaseSave = Button(Page.Locator(".input-group:has(#max-db-size)"), "Save");
+            var pingerSave = Button(Page.Locator(".config-actions"), "Save");
+            var download = Button("Download backup");
+            var restore = Button("Restore backup");
+
+            await GoAsync("/configuration");
+
+            await Assertions.Expect(databaseSave).ToBeDisabledAsync();
+            await Assertions.Expect(pingerSave).ToBeDisabledAsync();
+            await Assertions.Expect(download).ToBeDisabledAsync();
+            await Assertions.Expect(restore).ToBeDisabledAsync();
+            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-secondary\b"));
+            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-secondary\b"));
+            await Assertions.Expect(download).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
+            await Assertions.Expect(restore).ToHaveClassAsync(new Regex(@"\bbtn-outline-secondary\b"));
+
+            await UnlockedConfigurationPageAsync();
+
+            await Assertions.Expect(databaseSave).ToBeEnabledAsync();
+            await Assertions.Expect(pingerSave).ToBeDisabledAsync();
+            await Assertions.Expect(databaseSave).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
+            await Assertions.Expect(pingerSave).ToHaveClassAsync(new Regex(@"\bbtn-primary\b"));
+            await Assertions.Expect(download).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
+            await Assertions.Expect(restore).ToHaveClassAsync(new Regex(@"\bbtn-outline-primary\b"));
+        }
+
+        /// <summary>
+        /// Download backup and Restore backup are as wide as each other, the wider label's width,
+        /// though they sit in different rows, and one line high; each still has only its own
+        /// label for a name.
+        /// </summary>
+        [Test]
+        public async Task Backup_ButtonsAreTheSameWidth()
+        {
+            await GoAsync("/configuration");
+            // A box is only measured once it is drawn: before that it comes back null.
+            await Assertions.Expect(Button("Download backup")).ToBeVisibleAsync();
+            await Assertions.Expect(Button("Restore backup")).ToBeVisibleAsync();
+
+            var download = await Button("Download backup").BoundingBoxAsync();
+            var restore = await Button("Restore backup").BoundingBoxAsync();
+            // The labels' own text, measured by range: the spans themselves stretch to the cell.
+            var labels = await Page.Locator(".backup-button > span:not(.backup-button-sizer)").EvaluateAllAsync<double[]>(
+                @"spans => spans.map(s => { const r = document.createRange(); r.selectNodeContents(s);
+                                           return r.getBoundingClientRect().width; })");
+
+            Assert.That(download, Is.Not.Null);
+            Assert.That(restore, Is.Not.Null);
+            Assert.That(labels, Has.Length.EqualTo(2));
+            Assert.That(restore!.Width, Is.EqualTo(download!.Width).Within(0.5));
+            Assert.That(download.Width, Is.GreaterThan(labels.Max()), "narrower than the wider label");
+            // One line high, as the pinger card's buttons are, rather than a hidden second row.
+            var cancel = await Button(Page.Locator(".config-actions"), "Cancel").BoundingBoxAsync();
+            Assert.That(download.Height, Is.EqualTo(cancel!.Height).Within(0.5), "the hidden label takes a row of its own");
+        }
+
+        /// <summary>
         /// A locked browser has the restore's controls disabled, but that is only what the page
         /// offers, and a file put on the input regardless would start an upload if nothing else
         /// stood in the way. It is turned away instead, with the overlay never opened.
@@ -475,7 +539,7 @@ namespace HostPinger.UITest
                 // A round trip through the page first: the input hears nothing until its circuit is
                 // live, and the markup says the same before that as after.
                 await GoAsync("/configuration");
-                await Assertions.Expect(Button("Restore backup…")).ToBeDisabledAsync();
+                await Assertions.Expect(Button("Restore backup")).ToBeDisabledAsync();
                 await ClickUntilAsync(Button("Unlock to change it"), Overlay);
                 await PasswordBox.PressAsync("Escape");
                 await Assertions.Expect(Overlay).ToBeHiddenAsync();
@@ -520,7 +584,7 @@ namespace HostPinger.UITest
 
                 const string Restored = "Restored — the backup's hosts, history, settings and password now apply.";
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await GiveTheRestorePasswordAndChooseAsync(withoutPassword);
                 await Assertions.Expect(Dialog.GetByText(Restored)).ToBeVisibleAsync();
@@ -533,7 +597,7 @@ namespace HostPinger.UITest
                 var setPassword = Page.Locator(".top-row").GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Set password", Exact = true });
                 await Assertions.Expect(setPassword).ToHaveAttributeAsync("href", "password");
 
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await AssertTheStepSaysWhatARestoreReplacesAsync();
                 await Assertions.Expect(CurrentPassword).ToHaveCountAsync(0);
                 await Assertions.Expect(Page.Locator(".top-row .lockout-status")).ToHaveTextAsync("Restore in progress");
@@ -567,7 +631,7 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 const string WrongAnswer = "Failed restore from 127.0.0.1: the backup's password was wrong.";
                 var loggedBefore = UiTestRun.LinesLogged(WrongAnswer);
 
@@ -642,7 +706,7 @@ namespace HostPinger.UITest
                 }
 
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await GiveTheBackupPasswordAsync("not the backup's password");
@@ -700,7 +764,7 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await Assertions.Expect(BackupPassword).ToBeFocusedAsync();
 
@@ -730,7 +794,7 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await CurrentPassword.FillAsync(WebApp.Password);
                 await CurrentPassword.PressAsync("Enter");
                 await Assertions.Expect(Button(Dialog, "Choose file…")).ToBeFocusedAsync();
@@ -761,11 +825,11 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await Assertions.Expect(BackupPassword).ToBeFocusedAsync();
 
-                foreach (var behind in new[] { "Restore backup…", "Download backup" })
+                foreach (var behind in new[] { "Restore backup", "Download backup" })
                 {
                     await Button(behind).FocusAsync();
                     await Page.Keyboard.PressAsync("Enter");
@@ -802,7 +866,7 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await Assertions.Expect(BackupPassword).ToBeFocusedAsync();
@@ -844,7 +908,7 @@ namespace HostPinger.UITest
             try
             {
                 await UnlockedConfigurationPageAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 await WatchTheOverlayAsync();
                 SqliteConnection.ClearAllPools();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
@@ -912,7 +976,7 @@ namespace HostPinger.UITest
                 await UnlockedConfigurationPageAsync();
                 await Assertions.Expect(MaximumSize).ToBeEnabledAsync();
                 var original = await MaximumSize.InputValueAsync();
-                await ClickUntilAsync(Button("Restore backup…"), Overlay);
+                await ClickUntilAsync(Button("Restore backup"), Overlay);
                 SqliteConnection.ClearAllPools();
                 await GiveTheRestorePasswordAndChooseAsync(uploadPath);
                 await GiveTheBackupPasswordAsync(WebApp.Password);

@@ -54,6 +54,19 @@
     --bs-btn-disabled-border-color: var(--bs-border-color);
 }
 
+/* Download backup and Restore backup: both labels in one cell, so the wider one sets the width. */
+.backup-button {
+    display: inline-grid;
+}
+
+.backup-button > span {
+    grid-area: 1 / 1;
+}
+
+.backup-button-sizer {
+    visibility: hidden;
+}
+
 .config-list > dt {
     font-weight: 500;
 }
