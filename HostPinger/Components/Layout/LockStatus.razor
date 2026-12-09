@@ -1,6 +1,7 @@
 @rendermode InteractiveServer
 @using HostPinger.Core.Services
 @using HostPinger.Security
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.WebUtilities
 @inject PasswordGate Gate
@@ -38,8 +39,8 @@ else if (Gate.IsPasswordSet)
 {
     @* Blue either way, as the Configuration page's backup buttons are: it can always be pressed. *@
     <button type="button" class="btn btn-sm btn-outline-primary" @onclick="Open"
-            title="@(_isUnlocked ? "Lock this browser" : "Unlock to make changes")">
-        @(_isUnlocked ? "Unlocked" : "Locked")
+            title="@(IsUnlocked ? "Lock this browser" : "Unlock to make changes")">
+        @(IsUnlocked ? "Unlocked" : "Locked")
     </button>
 }
 else
@@ -61,7 +62,7 @@ else
             *@
             <div class="modal-content" @onclick:stopPropagation
                  @onmousedown="() => _pressedInside = true" @onmousedown:stopPropagation>
-                @if (_isUnlocked)
+                @if (IsUnlocked)
                 {
                     <form method="post" action="@LockAction">
                         <AntiforgeryToken />
@@ -125,7 +126,13 @@ else
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
-    private bool _isUnlocked;
+    // The browser's identity, from the cookie it arrived with. Whether that unlocks it is asked
+    // again at every render rather than kept: a restore puts every browser back to locked, and
+    // nothing reloads this component when it does. The lockout it ends redraws it, and the new
+    // password is in force by then.
+    private ClaimsPrincipal? _user;
+
+    private bool IsUnlocked => Gate.IsUnlocked(_user);
 
     // Which of a backup and a restore is under way, from any browser, and null while neither is.
     private LockoutActivity? _underWay;
@@ -166,8 +173,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
-        _isUnlocked = Gate.IsUnlocked(user);
+        _user = AuthenticationState is null ? null : (await AuthenticationState).User;
 
         // Two ways of arriving with the overlay owed, and both are page loads rather than enhanced
         // navigations: a wrong password coming back from the Unlock page, and a link from a page
@@ -184,7 +190,7 @@ else
 
         // A marker that has outlived its errand — a link followed twice, a page reopened from
         // history, a password since removed — comes off the address without doing anything.
-        if (!_isUnlocked && Gate.IsPasswordSet)
+        if (!IsUnlocked && Gate.IsPasswordSet)
         {
             // Anchored to a moment now, on the way in, because the seconds on the address were
             // counted from when the guess was refused and the page has been on its way here since.
@@ -284,7 +290,7 @@ else
     {
         _pressedInside = false;
         _isOpen = true;
-        _focusPassword = !_isUnlocked;
+        _focusPassword = !IsUnlocked;
     }
 
     private void Close()

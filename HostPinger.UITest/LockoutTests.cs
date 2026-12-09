@@ -173,7 +173,8 @@ namespace HostPinger.UITest
         /// After a restore every browser has to be unlocked with the password the backup brought,
         /// even where it is the password already in force, as it is for this copy of the run's own
         /// database: the browser that restored it reads as locked once the restore is done, and so
-        /// does the other, which had done nothing but stay unlocked. Both unlock with it again.
+        /// does the other, which had done nothing but stay unlocked, in their top rows as well as
+        /// on their pages and without a reload. Both unlock with it again.
         /// </summary>
         [Test]
         public async Task Restore_LeavesEveryBrowserLockedUntilItIsUnlockedWithTheBackupsPassword()
@@ -197,6 +198,12 @@ namespace HostPinger.UITest
 
                 await Assertions.Expect(Page.GetByText("HostPinger is locked, so the settings below can be read but not changed."))
                     .ToBeVisibleAsync();
+                // Both top rows say so as they stand, before anything is loaded again: they were
+                // drawn unlocked, and once went on saying Unlocked while the page below them was
+                // locked, until a reload. A reload used to come first here, and hid it.
+                await Assertions.Expect(Button("Locked")).ToBeVisibleAsync();
+                await Assertions.Expect(OtherButton("Locked")).ToBeVisibleAsync();
+
                 await GoAsync("/configuration");
                 await Assertions.Expect(Button("Locked")).ToBeVisibleAsync();
                 await Other.GotoAsync(BaseUrl);
