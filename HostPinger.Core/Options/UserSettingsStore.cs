@@ -51,6 +51,14 @@ namespace HostPinger.Core.Options
         private Dictionary<string, string> _rows = [];
 
         /// <summary>
+        /// Raised once <see cref="UnlockStamp"/> has changed — the password set, changed or
+        /// removed, or a restore put in force — on whichever thread changed it, with the new one
+        /// already in force. For the pages, which are otherwise only told who is unlocked when
+        /// they load: every browser that was unlocked is locked by a change it did not make.
+        /// </summary>
+        public event Action? UnlockStampChanged;
+
+        /// <summary>
         /// Called once a save has read what it changes, before it writes. For the tests, which have
         /// no other way to act between the two: to start a restore there.
         /// </summary>
@@ -63,7 +71,7 @@ namespace HostPinger.Core.Options
         public async Task LoadAsync(CancellationToken cancellationToken = default)
         {
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            _rows = await ReadRowsAsync(db, cancellationToken);
+            Replace(await ReadRowsAsync(db, cancellationToken));
         }
 
         /// <summary>
@@ -80,7 +88,22 @@ namespace HostPinger.Core.Options
         /// the snapshot, as <see cref="LoadAsync"/> puts what it reads. The store holds them from
         /// then on, and they are never changed.
         /// </summary>
-        internal void PutInForce(Dictionary<string, string> rows) => _rows = rows;
+        internal void PutInForce(Dictionary<string, string> rows) => Replace(rows);
+
+        /// <summary>
+        /// Puts <paramref name="rows"/> in place of the snapshot, saying so if that moved the
+        /// unlock stamp. Never two at once: saves take turns, a restore puts its rows in force
+        /// while it holds every save off, and the load comes before either.
+        /// </summary>
+        private void Replace(Dictionary<string, string> rows)
+        {
+            var before = UnlockStamp;
+            _rows = rows;
+            if (UnlockStamp != before)
+            {
+                UnlockStampChanged?.Invoke();
+            }
+        }
 
         /// <summary>The pinger settings in force: the configured values, under the stored rows.</summary>
         public PingerOptions CurrentPinger => PingerUnder(_rows);
@@ -309,7 +332,7 @@ namespace HostPinger.Core.Options
                     rows[key] = value;
                 }
 
-                _rows = rows;
+                Replace(rows);
             }
             finally
             {

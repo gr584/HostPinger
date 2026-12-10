@@ -366,6 +366,8 @@
 
             // Listening before looking, so that one starting in between is not missed.
             Lockout.Changed += OnLockoutChanged;
+            Gate.Changed += OnGateChanged;
+            _isUnlocked = await IsUnlockedAsync();
             _ = AutoRefreshAsync();
         }
 
@@ -465,6 +467,16 @@
     private void OnSummariesUpdated(HostSummarySnapshot summary) => _ = InvokeAsync(() =>
     {
         Apply(summary);
+        StateHasChanged();
+    });
+
+    /// <summary>
+    /// Takes the password set, changed or removed from another browser, or a restore, so that the
+    /// controls go or come back as the top row changes, rather than at the next tick of the timer.
+    /// </summary>
+    private void OnGateChanged() => _ = InvokeAsync(async () =>
+    {
+        _isUnlocked = await IsUnlockedAsync();
         StateHasChanged();
     });
 
@@ -829,6 +841,7 @@
     {
         Summaries.Updated -= OnSummariesUpdated;
         Lockout.Changed -= OnLockoutChanged;
+        Gate.Changed -= OnGateChanged;
         _cts.Cancel();
     }
 

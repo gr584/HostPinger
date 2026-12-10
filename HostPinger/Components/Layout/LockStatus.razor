@@ -127,9 +127,8 @@ else
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     // The browser's identity, from the cookie it arrived with. Whether that unlocks it is asked
-    // again at every render rather than kept: a restore puts every browser back to locked, and
-    // nothing reloads this component when it does. The lockout it ends redraws it, and the new
-    // password is in force by then.
+    // again at every render rather than kept: a restore, or the password changed or removed from
+    // another browser, changes the answer without reloading this component. The gate says when.
     private ClaimsPrincipal? _user;
 
     private bool IsUnlocked => Gate.IsUnlocked(_user);
@@ -162,7 +161,11 @@ else
         // Listening before looking, so that one starting in between is not missed.
         Lockout.Changed += OnLockoutChanged;
         _underWay = Lockout.Active;
+        Gate.Changed += OnGateChanged;
     }
+
+    // Raised on the thread that changed the password or put a restore in force.
+    private void OnGateChanged() => _ = InvokeAsync(StateHasChanged);
 
     // Raised on whichever thread took the hold or gave it back, so handed to this page's circuit.
     private void OnLockoutChanged() => _ = InvokeAsync(() =>
@@ -392,6 +395,7 @@ else
     {
         Prompt.Requested -= OnRequested;
         Lockout.Changed -= OnLockoutChanged;
+        Gate.Changed -= OnGateChanged;
 
         // Which is what stops the countdown, if one is running: it is drawing a component that is
         // going away, and nothing here waits for it to notice on its own.

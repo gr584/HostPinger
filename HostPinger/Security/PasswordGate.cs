@@ -83,6 +83,17 @@ namespace HostPinger.Security
         public bool Verify(string password) => PasswordHash.Verify(StoredHash, password);
 
         /// <summary>
+        /// Raised when the answer <see cref="IsUnlocked"/> gives may have changed for a browser
+        /// that has not asked again: the password set, changed or removed, from any browser, or a
+        /// restore. On whichever thread made the change, with it already in force.
+        /// </summary>
+        public event Action? Changed
+        {
+            add => settings.UnlockStampChanged += value;
+            remove => settings.UnlockStampChanged -= value;
+        }
+
+        /// <summary>
         /// The principal to sign a browser in as, stamped from the password in force and this run
         /// of the service. A save is in force the moment it returns, so the page that has just
         /// written a password can sign its browser in from here and get the stamp of the hash it

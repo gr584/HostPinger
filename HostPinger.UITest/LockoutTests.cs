@@ -246,6 +246,65 @@ namespace HostPinger.UITest
             await Assertions.Expect(OtherButton("Unlocked")).ToBeVisibleAsync();
         }
 
+        /// <summary>
+        /// The password changed from another browser locks this one at once, top row and page
+        /// alike, without a reload: once with this browser on the Configuration page and once on the
+        /// Hosts page. The top row used to go on saying Unlocked until a reload, and the pages
+        /// followed only at their timers' next tick, 15 and 5 seconds, so each is given less than
+        /// that. The run's password is put back at the end, whatever happened.
+        /// </summary>
+        [Test]
+        public async Task PasswordChangedElsewhere_LocksThisBrowserAtOnce()
+        {
+            const string changed = "a password changed from another browser";
+            var current = WebApp.Password;
+            var soon = new LocatorAssertionsToBeVisibleOptions { Timeout = 3_000 };
+            var soonGone = new LocatorAssertionsToHaveCountOptions { Timeout = 3_000 };
+            var soonDisabled = new LocatorAssertionsToBeDisabledOptions { Timeout = 3_000 };
+            try
+            {
+                await UnlockOtherAsync();
+                await UnlockedConfigurationPageAsync();
+                await Assertions.Expect(Page.Locator("#max-db-size")).ToBeEnabledAsync();
+
+                await ChangeOtherPasswordAsync(current, changed);
+                current = changed;
+
+                await Assertions.Expect(Button("Locked")).ToBeVisibleAsync(soon);
+                await Assertions.Expect(Page.Locator("#max-db-size")).ToBeDisabledAsync(soonDisabled);
+
+                await GoAsync();
+                await OpenOverlayAsync();
+                await SubmitPasswordAsync(changed);
+                await GoAsync();
+                await Assertions.Expect(Button("Add host")).ToBeVisibleAsync();
+
+                await ChangeOtherPasswordAsync(current, WebApp.Password);
+                current = WebApp.Password;
+
+                await Assertions.Expect(Button("Locked")).ToBeVisibleAsync(soon);
+                await Assertions.Expect(Button("Add host")).ToHaveCountAsync(0, soonGone);
+            }
+            finally
+            {
+                if (current != WebApp.Password)
+                {
+                    await ChangeOtherPasswordAsync(current, WebApp.Password);
+                }
+            }
+        }
+
+        /// <summary>Changes the password on the Password page, from the other browser.</summary>
+        private async Task ChangeOtherPasswordAsync(string from, string to)
+        {
+            await Other.GotoAsync($"{BaseUrl}/password");
+            await Other.Locator("#current-password").FillAsync(from);
+            await Other.Locator("#new-password").FillAsync(to);
+            await Other.Locator("#confirm-password").FillAsync(to);
+            await Other.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Change password", Exact = true }).ClickAsync();
+            await Assertions.Expect(Other).Not.ToHaveURLAsync($"{BaseUrl}/password");
+        }
+
         /// <summary>The configuration page of this browser, unlocked and with a live circuit.</summary>
         private async Task UnlockedConfigurationPageAsync()
         {

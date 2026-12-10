@@ -239,6 +239,37 @@ namespace HostPinger.Test
             });
         }
 
+        /// <summary>
+        /// The store says when the unlock stamp moves — the password set, changed or removed, or a
+        /// restore put in force — with the new stamp already in force when it does, and says
+        /// nothing for a save that leaves it where it was.
+        /// </summary>
+        [Test]
+        public async Task UnlockStampChanged_IsRaisedWhenTheStampMovesAndOnlyThen()
+        {
+            var seen = new List<string>();
+            _store.UnlockStampChanged += () => seen.Add(_store.UnlockStamp);
+
+            await _store.SaveAsync(new PingerSettingsUpdate { IntervalSeconds = 45 });
+            Assert.That(seen, Is.Empty, "a pinger setting is no change to who is unlocked");
+
+            await _store.SavePasswordHashAsync("first-hash");
+            var first = _store.UnlockStamp;
+            await _store.SavePasswordHashAsync("first-hash");
+            await _store.SavePasswordHashAsync("second-hash");
+            var second = _store.UnlockStamp;
+            _store.PutInForce(new Dictionary<string, string>
+            {
+                [UserSettingsStore.PasswordHashKey] = "second-hash",
+                [UserSettingsStore.RestoreStampKey] = "0123456789ABCDEF",
+            });
+            var restored = _store.UnlockStamp;
+            await _store.SavePasswordHashAsync(null);
+
+            Assert.That(seen, Is.EqualTo(new[] { first, second, restored, string.Empty }),
+                "set, changed, restored and removed, each once, and the same password saved again not at all");
+        }
+
         private UserSettingsStore CreateStore() =>
             new(new TestDb.Factory(_options), _pingerDefaults, _securityDefaults);
     }

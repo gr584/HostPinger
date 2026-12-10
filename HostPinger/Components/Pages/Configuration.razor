@@ -569,6 +569,8 @@
         {
             // Listening before looking, so that one starting in between is not missed.
             Lockout.Changed += OnLockoutChanged;
+            Gate.Changed += OnGateChanged;
+            _isUnlocked = await IsUnlockedAsync();
         }
 
         _underWay = Lockout.Active;
@@ -580,6 +582,14 @@
     private void OnLockoutChanged() => _ = InvokeAsync(() =>
     {
         _underWay = Lockout.Active;
+        StateHasChanged();
+    });
+
+    // The password set, changed or removed from another browser, or a restore: the controls go or
+    // come back as the top row changes, rather than at the next tick of the 15-second timer.
+    private void OnGateChanged() => _ = InvokeAsync(async () =>
+    {
+        _isUnlocked = await IsUnlockedAsync();
         StateHasChanged();
     });
 
@@ -1741,6 +1751,7 @@
     public void Dispose()
     {
         Lockout.Changed -= OnLockoutChanged;
+        Gate.Changed -= OnGateChanged;
         _cts.Cancel();
         ReleaseHold();
     }
