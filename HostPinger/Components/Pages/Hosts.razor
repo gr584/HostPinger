@@ -420,8 +420,21 @@
     /// Takes the address's order when it is one the page has not taken yet — on opening, and on a
     /// navigation to the page with another order — and puts what is on screen in it.
     /// </summary>
+    /// <remarks>
+    /// Not on a navigation away, though. A row opens its graph by an enhanced navigation, and Blazor
+    /// hands this page the graph's address before it fetches the graph page, so the page stays on
+    /// screen, live, under an address that names no order, until that page arrives. Taken as the
+    /// default order, it redrew the table that way for as long as the server took over the graph,
+    /// which on a cold cache was long enough to see. PingGraph guards its own parameters the same
+    /// way.
+    /// </remarks>
     protected override void OnParametersSet()
     {
+        if (!IsHostsAddress(Navigation.ToBaseRelativePath(Navigation.Uri)))
+        {
+            return;
+        }
+
         if (_addressOrder is not { } taken || taken != (SortColumn, SortDirection))
         {
             _addressOrder = (SortColumn, SortDirection);
@@ -430,6 +443,10 @@
 
         _rows = Sort.Apply(_rows);
     }
+
+    /// <summary>Whether a base-relative address is this page's, whatever its query.</summary>
+    private static bool IsHostsAddress(string relativeAddress) =>
+        relativeAddress.Split('?', '#')[0].Length == 0;
 
     // Focusing the first field also puts the keyboard inside the dialog, which is what lets the
     // Escape key reach OnFormKeyDown.

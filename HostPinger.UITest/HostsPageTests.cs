@@ -302,6 +302,55 @@ namespace HostPinger.UITest
         }
 
         /// <summary>
+        /// A row opens its graph by an enhanced navigation, and Blazor tells the circuit the graph's
+        /// address before it fetches the graph page, so the Hosts page stays live, and on screen,
+        /// under an address that names no order until that page arrives. It used to take the missing
+        /// order as the default one and redraw the table in it for as long as the server took over
+        /// the graph: a moment usually, but long enough to see on a cold cache.
+        /// </summary>
+        /// <remarks>
+        /// The graph page's request is held, so the moment lasts as long as the test needs it to.
+        /// The redraw is the circuit's answer to the new address, which nothing on screen marks
+        /// the arrival of, so it is given a round trip before the rows are looked at.
+        /// </remarks>
+        [Test]
+        public async Task Row_KeepsTheOrderOnScreenWhileItsGraphIsFetched()
+        {
+            await SeedAsync();
+            await GoAsync("/?sort=last-ping&dir=desc");
+            await LiveAsync();
+            await Button(Dialog, "Cancel").ClickAsync();
+            await Assertions.Expect(Overlay).ToBeHiddenAsync();
+            await Assertions.Expect(Names).ToHaveTextAsync(
+                [$"{Prefix}bravo", $"{Prefix}charlie", $"{Prefix}alpha"]);
+
+            var fetched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Page.RouteAsync("**/graph/**", async route =>
+            {
+                fetched.TrySetResult();
+                await release.Task;
+                await route.ContinueAsync();
+            });
+
+            try
+            {
+                await Names.First.ClickAsync();
+                await fetched.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await Page.WaitForTimeoutAsync(1000);
+
+                await Assertions.Expect(Names).ToHaveTextAsync(
+                    [$"{Prefix}bravo", $"{Prefix}charlie", $"{Prefix}alpha"]);
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
+
+            await Assertions.Expect(Page.Locator("h1")).ToHaveTextAsync("Graph");
+        }
+
+        /// <summary>
         /// Waits until the page on screen is attached to its circuit, without touching its order:
         /// the hint's Unlock button only opens the overlay once it is. The tests run locked, so the
         /// button is there. The page draws itself as it is the moment it attaches, so the rows are
